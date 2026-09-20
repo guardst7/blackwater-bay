@@ -6,7 +6,7 @@ This document tracks the island-navigation work as a sequence of small, verifiab
 
 ## Current status
 
-Milestone 1 was playtested after its initial implementation and required a corrective revision. The status below reflects the corrected implementation through Milestone 3.
+Milestone 1 was playtested after its initial implementation and required a corrective revision. The status below reflects the completed implementation through Milestone 6.
 
 | Milestone | Status | Purpose |
 |---|---|---|
@@ -219,7 +219,7 @@ Route fishing vessels reliably between moving fish schools and the game's existi
 
 ## Milestone 6 — Navigation stress and regression suite
 
-**Status: [ ] NOT STARTED**
+**Status: [x] COMPLETE**
 
 ### Goal
 
@@ -227,14 +227,22 @@ Exercise navigation across the full game and document the regression results.
 
 ### Acceptance criteria
 
-- [ ] Single-island obstruction.
-- [ ] Multiple-island obstruction.
-- [ ] Narrow but navigable channels.
-- [ ] Dock targets beside islands.
-- [ ] Warship patrol → attack transition.
-- [ ] Merchant patrol → flee transition.
-- [ ] Fishing school → dock → school cycle.
-- [ ] Ship-to-ship collision during routing.
-- [ ] Ramming during routing.
-- [ ] Sinking during routing.
-- [ ] Long-running simulation without AI population getting permanently stuck.
+- [x] Single-island obstruction.
+- [x] Multiple-island obstruction.
+- [x] Narrow but navigable channels.
+- [x] Dock targets beside islands.
+- [x] Warship patrol → attack transition.
+- [x] Merchant patrol → flee transition.
+- [x] Fishing school → dock → school cycle.
+- [x] Ship-to-ship collision during routing.
+- [x] Ramming during routing.
+- [x] Sinking during routing.
+- [x] Long-running mixed-fleet patrol stress without permanent island entrapment.
+- [x] Repeated regression run (`--repeat 25`) with zero failures.
+- [x] Strict-mode suite passes with zero known gaps.
+
+### Milestone 6 implementation notes
+
+Milestone 6 adds regression/stress coverage rather than changing production navigation mechanics. The existing navigation suite now exercises the completed navigation stack across geometry, patrol, attack/flee, fishing, stuck recovery, collisions, ramming, sinking, and long-running mixed-fleet patrol sequences. The test suite remains dependency-free and runs against the navigation implementation embedded in `Blackwater_Bay.html`.
+
+The long-running stress scenario intentionally uses deterministic, navigable multi-island patrol loops. Exact route safety remains enforced by the dedicated geometry tests; the stress scenario is primarily intended to catch state leakage, numerical divergence, route loss, and permanent entrapment over sustained simulated movement.

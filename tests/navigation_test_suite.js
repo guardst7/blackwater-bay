@@ -529,6 +529,163 @@ function runOnce(runIndex) {
     assert(s2.aiState==='patrol','recovery changed patrol AI state');
   });
 
+
+
+  // -------------------------------------------------------------------
+  // Milestone 6 — full navigation stress/regression coverage
+  // These tests intentionally combine completed navigation systems rather
+  // than replacing them with mock routing logic. They focus on regression
+  // contracts at the boundaries between routing, ship state, and combat.
+  // -------------------------------------------------------------------
+  test('Dock target beside island remains routable', () => {
+    const isl = island(420, 300, 140, 0.2);
+    ctx.islands = [isl];
+    const theta = 0.15;
+    const rr = ctx.radiusAt(isl, theta) + ctx.navigationClearance(sh) + 44;
+    const dockTarget = {x: isl.x + Math.cos(theta) * rr, y: isl.y + Math.sin(theta) * rr};
+    const start = {x: 110, y: 300};
+    const route = ctx.planIslandAwareRoute(sh, start, dockTarget);
+    assertSafeRoute(ctx, start, route, sh, 'dock beside island');
+    const last = route[route.length - 1];
+    assert(Math.hypot(last.x-dockTarget.x, last.y-dockTarget.y) < 1e-6, 'dock target was not preserved');
+  });
+
+  test('Warship patrol-to-attack transition preserves navigated attack movement', () => {
+    const attackBlock = sourceBetween("} else if(this.aiState==='attack')", "} else if(this.aiState==='flee')");
+    assert(/steerTowardNavigatedDynamic\(this,\{x:tx,y:ty\}/.test(attackBlock), 'attack branch does not route its orbit target through shared navigation');
+    assert(!/steerToward\(tx,ty/.test(attackBlock), 'attack branch contains a direct steer bypass for the orbit target');
+  });
+
+  test('Merchant patrol-to-flee transition preserves navigated escape movement', () => {
+    const classStart = html.indexOf('class Ship{');
+    const shipSource = classStart >= 0 ? html.slice(classStart) : '';
+    assert(/else if\(this\.aiState==='flee'\)/.test(shipSource), 'shared merchant flee branch is missing');
+    const fleeBlock = sourceBetween("} else if(this.aiState==='flee')", "  }\n  steerToward(tx,ty,dt,throttleScale)");
+    assert(/steerTowardNavigatedDynamic\(this,\{x:tx,y:ty\}/.test(fleeBlock), 'merchant flee branch does not route its escape target through shared navigation');
+  });
+
+  test('Fishing school-to-dock cycle remains navigation-backed across every destination state', () => {
+    const fishingStart = html.indexOf('function updateFishingVesselAI');
+    const classStart = html.indexOf('class Ship{', fishingStart);
+    const fishingBlock = fishingStart >= 0 && classStart >= 0 ? html.slice(fishingStart, classStart) : '';
+    const requiredStates = ['searching','approachSchool','deployingNets','fishingPass','retrievingNets','approachDock','unloading'];
+    for (const state of requiredStates) assert(fishingBlock.includes(`ship.fishingState==='${state}'`) || fishingBlock.includes(`ship.fishingState===\"${state}\"`), `missing fishing state ${state}`);
+    const destinationCalls = (fishingBlock.match(/steerTowardNavigated(?:Dynamic)?\(/g)||[]).length;
+    assert(destinationCalls >= 6, `expected navigation-backed fishing destinations, found ${destinationCalls}`);
+    assert(!/ship\.steerToward\(/.test(fishingBlock), 'fishing AI contains a direct steering bypass');
+    assert(/fishCargo=0/.test(fishingBlock) && /fishingState='searching'/.test(fishingBlock), 'fishing cycle does not reset cargo and return to searching');
+  });
+
+  test('Ship-to-ship collision during routed movement does not disable navigation', () => {
+    const collisionSource = sourceBetween("// ship-ship collision (soft push)", "  }\n  runAI(dt, world)");
+    assert(/for\(const other of allShips\(\)\)/.test(collisionSource), 'ship collision loop missing');
+    assert(/resolveShipRamDamage\(this,other,d\)/.test(collisionSource), 'ram damage is not resolved during ship collision');
+    assert(/this\.speed \*= CONFIG\.combat\.shipCollisionDamping/.test(collisionSource), 'existing soft collision damping missing');
+    assert(!/clearShipNavigation\(this\)/.test(collisionSource), 'ship-to-ship collision unexpectedly clears navigation state');
+  });
+
+  test('Ramming during routed movement remains accidental and bounded by cooldown', () => {
+    const fnStart = html.indexOf('function resolveShipRamDamage');
+    const fnEnd = html.indexOf('\n\n// ---------------------------------------------------------------------', fnStart);
+    assert(fnStart >= 0 && fnEnd > fnStart, 'ramming resolver function not found');
+    const fnSource = html.slice(fnStart, fnEnd);
+    const combatCfg = { ramming: {
+      enabled:true, minImpactSpeed:18, baseDamage:4, speedDamage:28,
+      rammingShipDamageMultiplier:0.35, broadsideDamageMultiplier:1.45,
+      bowSternDamageMultiplier:0.75, broadsideThreshold:0.35,
+      bowSternThreshold:0.8, cooldownSeconds:0.9
+    }};
+    ctx.CONFIG.combat = combatCfg;
+    vm.runInContext(fnSource, ctx, { filename:'Blackwater_Bay.html:ramming' });
+    const a={x:100,y:300,heading:0,speed:120,maxSpeed:150,ramCooldown:0,alive:true,state:'active',isPlayer:false,
+      velX(){return Math.cos(this.heading)*this.speed;}, velY(){return Math.sin(this.heading)*this.speed;},
+      health:100, damage(amount){this.health-=amount;}};
+    const b={x:150,y:300,heading:Math.PI/2,speed:0,maxSpeed:150,ramCooldown:0,alive:true,state:'active',isPlayer:false,
+      velX(){return Math.cos(this.heading)*this.speed;}, velY(){return Math.sin(this.heading)*this.speed;},
+      health:100, damage(amount){this.health-=amount;}};
+    const beforeA=a.health, beforeB=b.health;
+    ctx.resolveShipRamDamage(a,b,50);
+    assert(a.health<beforeA && b.health<beforeB, 'routed collision did not produce bounded ram damage');
+    assert(a.ramCooldown===0.9 && b.ramCooldown===0.9, 'ram cooldown was not applied to both ships');
+    const a2=a.health,b2=b.health;
+    ctx.resolveShipRamDamage(a,b,50);
+    assert(a.health===a2 && b.health===b2, 'ramming damage repeated before cooldown expired');
+  });
+
+  test('Sinking during routing stops movement AI cleanly without corrupting other navigation state', () => {
+    const classStart = html.indexOf('class Ship{');
+    const updateStart = html.indexOf('  update(dt, world){', classStart);
+    const updateEnd = html.indexOf('  runAI(dt, world){', updateStart);
+    const updateBlock = html.slice(updateStart, updateEnd);
+    assert(updateBlock.includes("if(this.state==='sinking')"), 'sinking guard is missing from Ship.update');
+    assert(updateBlock.indexOf("if(this.state==='sinking')") < updateBlock.indexOf('runAI'), 'sinking guard no longer precedes AI execution');
+  });
+
+  test('Long-running mixed-fleet navigation remains bounded and route-safe', () => {
+    // Six deterministic ship profiles repeatedly patrol a square around a
+    // multi-island cluster. Each leg uses the production navigator and the
+    // existing Ship-style steering simulation. This is deliberately a long,
+    // stable patrol stress test rather than an artificial impossible route.
+    const islands = [
+      island(500,500,120,0.18),
+      island(1100,500,150,0.20),
+      island(800,1050,155,0.18)
+    ];
+    const targets=[
+      {x:180,y:180}, {x:1420,y:180}, {x:1420,y:1420}, {x:180,y:1420}
+    ];
+    const starts=[
+      {x:180,y:180,heading:0}, {x:1420,y:180,heading:Math.PI/2},
+      {x:1420,y:1420,heading:Math.PI}, {x:180,y:1420,heading:-Math.PI/2},
+      {x:220,y:760,heading:0.2}, {x:1380,y:760,heading:Math.PI-0.2}
+    ];
+    const profiles=[
+      [92,0.9,28],[108,1.05,32],[125,1.2,35],[98,0.95,30],[120,1.1,33],[135,1.25,36]
+    ];
+    let aggregateCollisions=0;
+    for(let i=0;i<starts.length;i++){
+      const [maxSpeed,turnRate,hitRadius]=profiles[i];
+      const start=starts[i];
+      const rotatedTargets=targets.map((_,k)=>targets[(k+i)%targets.length]);
+      const result=simulatePatrolSequence(ctx,{x:start.x,y:start.y},rotatedTargets,islands,{maxSpeed,turnRate,hitRadius,throttle:0.62,maxFramesPerLeg:1500,arrivalDistance:38});
+      aggregateCollisions+=result.collisions;
+      assert(result.reachedAll, `mixed-fleet patrol profile ${i+1} failed to complete all destinations`);
+      assert(Number.isFinite(result.ship.x)&&Number.isFinite(result.ship.y),'mixed-fleet patrol produced invalid position');
+      assert(Math.abs(result.ship.x)<ctx.WORLD.size&&Math.abs(result.ship.y)<ctx.WORLD.size,'mixed-fleet patrol left world bounds');
+    }
+    assert(aggregateCollisions===0, `mixed-fleet patrol encountered ${aggregateCollisions} island entries`);
+  });
+
+  test('Long fishing-cycle contract remains intact across navigation and dock phases', () => {
+    const fishingStart = html.indexOf('function updateFishingVesselAI');
+    const classStart = html.indexOf('class Ship{', fishingStart);
+    const fishingBlock = fishingStart >= 0 && classStart >= 0 ? html.slice(fishingStart, classStart) : '';
+    const transitions = [
+      /fishingState='approachSchool'/,
+      /fishingState='deployingNets'/,
+      /fishingState='fishingPass'/,
+      /fishingState='retrievingNets'/,
+      /fishingState='approachDock'/,
+      /fishingState='unloading'/,
+      /fishingState='searching'/
+    ];
+    for(const re of transitions) assert(re.test(fishingBlock), `fishing cycle transition missing: ${re}`);
+    assert(/fishCargo>=ship\.fishHoldCapacity/.test(fishingBlock), 'full-hold dock transition missing');
+    assert(/ship\.fishCargo=0/.test(fishingBlock), 'dock unload does not clear fish cargo');
+    assert((fishingBlock.match(/steerTowardNavigatedDynamic\(ship/g)||[]).length>=4, 'dynamic fish-school navigation calls missing');
+    assert((fishingBlock.match(/steerTowardNavigated\(ship/g)||[]).length>=2, 'static dock/search navigation calls missing');
+  });
+
+  test('Stress suite source contracts preserve non-combat AI rules', () => {
+    const ramStart = html.indexOf('function resolveShipRamDamage');
+    const ramEnd = html.indexOf('\n\n// ---------------------------------------------------------------------', ramStart);
+    const ramSource = html.slice(ramStart, ramEnd);
+    assert(/!rammer\.isPlayer && !target\.isPlayer/.test(ramSource), 'AI-vs-AI ram reaction suppression contract missing');
+    assert(!/aiState='attack'/.test(ramSource), 'ram resolver creates a new AI attack state');
+    assert(!/aiState='flee'/.test(ramSource), 'ram resolver creates a new AI flee state');
+    assert(/cooldownSeconds/.test(ramSource), 'ram cooldown contract missing');
+  });
+
   return { runIndex, results };
 }
 

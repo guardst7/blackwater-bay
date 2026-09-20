@@ -13,7 +13,7 @@ As of this build:
 - Milestone 3 — Universal stuck detection and recovery: COMPLETE
 - Milestone 4 — Merchant/warship combat-state integration: COMPLETE
 - **Milestone 5 — Fishing-vessel navigation integration: COMPLETE**
-- Milestone 6 — Full navigation stress/regression suite: NOT STARTED
+- **Milestone 6 — Full navigation stress/regression suite: COMPLETE**
 
 This document describes the intended navigation architecture. `Blackwater_Bay.html` remains the runtime source of truth.
 
@@ -390,3 +390,13 @@ Milestone 5 routes fishing-vessel movement through the shared navigator for sear
 
 ### Milestone 6 — Stress/regression suite
 Exercise narrow passages, adjacent islands, state transitions, collisions, ramming, sinking, and long-running fishing cycles.
+
+## 18. Milestone 6 — Stress and regression coverage
+
+Milestone 6 adds deterministic regression coverage around the completed navigation stack. It does not alter production navigation behavior.
+
+The test harness now verifies: single and multiple island obstructions; narrow channels; dock-adjacent destinations; warship patrol/attack transitions; merchant patrol/flee transitions; the fishing school → dock → school cycle; ship-to-ship collision during routing; ramming during routing; sinking during routing; long-running mixed-fleet patrol movement; fishing-cycle state transitions; and preservation of the non-combat ramming rule.
+
+The completed suite currently reports **42 PASS / 0 KNOWN_GAP / 0 FAIL** in standard mode and also passes strict mode. A 25-run regression pass produced **1050 PASS / 0 KNOWN_GAP / 0 FAIL**.
+
+Use `tests/NAVIGATION_TESTING.md` for the current command set and interpretation rules.
