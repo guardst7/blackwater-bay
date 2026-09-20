@@ -1,0 +1,4110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blackwater Bay — A Pirate's Voyage</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Pirata+One&family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&display=swap');
+
+  :root{
+    --ink: #1b140d;
+    --parchment: #e9d9ac;
+    --parchment-dark: #d4bf88;
+    --wood: #3d2817;
+    --wood-light: #6b4326;
+    --gold: #d4a72c;
+    --gold-bright: #f4d876;
+    --blood: #7a1f1f;
+    --sea-deep: #08283a;
+    --sea-mid: #0e4560;
+    --font-display: 'Pirata One', 'IM Fell English SC', Georgia, 'Times New Roman', serif;
+    --font-body: 'IM Fell English', Georgia, 'Times New Roman', serif;
+  }
+
+  *{ box-sizing: border-box; }
+
+  html,body{
+    margin:0; padding:0; width:100%; height:100%; overflow:hidden;
+    background: var(--sea-deep);
+    font-family: var(--font-body);
+    color: var(--parchment);
+    -webkit-user-select:none; user-select:none;
+    cursor: crosshair;
+  }
+
+  #gameCanvas{ display:block; width:100%; height:100%; background:#08283a; }
+  #minimap{ display:block; image-rendering:crisp-edges; }
+
+  .hud{ position:fixed; inset:0; pointer-events:none; z-index:20; }
+  .hud > * { pointer-events:auto; }
+
+  /* ---------- Top-left status panel ---------- */
+  #statusPanel{
+    position:absolute; top:14px; left:14px;
+    background: linear-gradient(180deg, rgba(30,20,12,0.86), rgba(20,13,8,0.86));
+    border: 2px solid var(--wood-light);
+    border-radius: 10px;
+    padding: 10px 16px 12px 16px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5), inset 0 0 20px rgba(0,0,0,0.4);
+    min-width: 230px;
+  }
+  #shipName{
+    font-family: var(--font-display); font-size: 22px; color: var(--gold-bright);
+    letter-spacing: 1px; margin-bottom: 6px; text-shadow: 0 2px 3px rgba(0,0,0,0.6);
+  }
+  .barRow{ display:flex; align-items:center; gap:8px; margin: 5px 0; }
+  .barLabel{ font-size:13px; width:52px; color: var(--parchment-dark); letter-spacing: 0.5px; }
+  .barTrack{ flex:1; height:14px; background: rgba(0,0,0,0.5); border-radius:7px; border:1px solid rgba(0,0,0,0.6); overflow:hidden; position:relative; }
+  .barFill{ height:100%; border-radius: 7px; transition: width 0.25s ease; }
+  #healthFill{ background: linear-gradient(180deg,#e35b4a,#a0231a); }
+  #reloadFill{ background: linear-gradient(180deg,#f4d876,#c99a1f); }
+  .statRow{ display:flex; justify-content:space-between; font-size:15px; margin-top:6px; color: var(--parchment); }
+  .statRow span:first-child{ color: var(--parchment-dark); }
+  #goldValue{ color: var(--gold-bright); font-weight:bold; }
+
+  /* ---------- Minimap ---------- */
+  #minimapWrap{
+    position:absolute; top:14px; right:14px;
+    border: 3px solid var(--wood-light); border-radius: 8px;
+    background: rgba(6,20,30,0.7);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+    padding: 4px;
+  }
+  #compassLabel{ text-align:center; font-family: var(--font-display); font-size:13px; color: var(--gold-bright); letter-spacing:2px; }
+
+  /* ---------- Treasure map tracker ---------- */
+  #treasurePanel{
+    position:absolute; top:228px; right:14px;
+    background: linear-gradient(180deg, rgba(30,20,12,0.86), rgba(20,13,8,0.86));
+    border: 2px solid var(--gold); border-radius: 10px;
+    padding: 8px 14px 10px 14px; text-align:center; min-width: 150px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5), inset 0 0 20px rgba(0,0,0,0.35);
+  }
+  #treasurePanel.hidden{ display:none; }
+  #treasureLabel{
+    font-family: var(--font-display); font-size:15px; color: var(--gold-bright);
+    letter-spacing:1px; margin-bottom:5px; text-shadow: 0 2px 3px rgba(0,0,0,0.6);
+  }
+  #treasureArrowRow{ display:flex; align-items:center; justify-content:center; gap:9px; }
+  #treasureArrow{
+    display:inline-block; font-size:20px; color: var(--gold-bright);
+    transition: transform 0.2s linear; text-shadow: 0 0 6px rgba(244,216,118,0.7);
+  }
+  #treasureDist{ font-size:13px; color: var(--parchment-dark); }
+
+  /* ---------- Treasure map reveal card ---------- */
+  #mapReveal{
+    position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center;
+    pointer-events:none;
+  }
+  #mapReveal.hidden{ display:none; }
+  #mapReveal.showing{ animation: mapRevealFade 4.8s ease forwards; }
+  @keyframes mapRevealFade{
+    0%{ opacity:0; transform: scale(0.92) rotate(-4deg); }
+    10%{ opacity:1; transform: scale(1) rotate(-1.5deg); }
+    84%{ opacity:1; transform: scale(1) rotate(-1.5deg); }
+    100%{ opacity:0; transform: scale(0.96) rotate(-1.5deg); }
+  }
+  #mapCard{
+    background: linear-gradient(180deg,#e9d9ac,#d4bf88);
+    border: 3px solid var(--wood-light); border-radius: 8px;
+    padding: 16px 22px 18px; text-align:center; max-width: 320px;
+    box-shadow: 0 22px 55px rgba(0,0,0,0.65);
+  }
+  #mapCardTitle{
+    font-family: var(--font-display); font-size: 23px; color: #5a3a15;
+    letter-spacing: 1px; margin-bottom: 8px;
+  }
+  #mapRevealCanvas{ border:2px solid #5a3a15; border-radius:4px; background:#e4d19b; display:block; margin:0 auto; }
+  #mapCardSub{ font-size: 13.5px; color:#4a3418; margin-top:10px; line-height:1.45; }
+
+  /* ---------- Toasts ---------- */
+  #toastArea{
+    position:absolute; top: 90px; left:50%; transform:translateX(-50%);
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+    width: 460px; max-width: 90vw;
+  }
+  .toast{
+    font-family: var(--font-display); font-size: 19px; letter-spacing:0.5px;
+    color: var(--gold-bright); background: rgba(15,10,6,0.82);
+    border: 1px solid var(--gold); border-radius: 6px;
+    padding: 6px 18px; text-align:center;
+    text-shadow: 0 2px 2px rgba(0,0,0,0.7);
+    animation: toastIn 0.35s ease, toastOut 0.6s ease 2.4s forwards;
+  }
+  @keyframes toastIn{ from{ opacity:0; transform: translateY(-10px);} to{opacity:1; transform:translateY(0);} }
+  @keyframes toastOut{ from{opacity:1;} to{opacity:0; transform: translateY(-6px);} }
+
+  /* ---------- Prompt near dock / surrendering ship ---------- */
+  #actionPrompt{
+    position:absolute; bottom: 140px; left:50%; transform:translateX(-50%);
+    font-family: var(--font-display); font-size: 20px; color: var(--gold-bright);
+    background: rgba(15,10,6,0.82); border:1px solid var(--gold); border-radius:6px;
+    padding: 6px 20px; display:none; white-space:nowrap;
+  }
+
+  /* ---------- Bottom instructions bar ---------- */
+  #controlsBar{
+    position:absolute; bottom: 14px; left:50%; transform:translateX(-50%);
+    display:flex; gap: 18px; background: rgba(15,10,6,0.72);
+    border: 1px solid var(--wood-light); border-radius: 8px;
+    padding: 8px 18px; font-size: 13.5px; color: var(--parchment-dark);
+  }
+  #controlsBar b{ color:var(--gold-bright); }
+  #toggleHelp{
+    position:absolute; bottom:14px; right:14px;
+    background: rgba(15,10,6,0.72); border:1px solid var(--wood-light); color: var(--parchment);
+    font-family: var(--font-body); font-size: 14px; border-radius: 6px; padding:8px 12px; cursor:pointer;
+  }
+  #muteBtn{
+    position:absolute; bottom:14px; left:14px;
+    background: rgba(15,10,6,0.72); border:1px solid var(--wood-light); color: var(--parchment);
+    font-family: var(--font-body); font-size: 18px; border-radius: 6px; padding:6px 12px; cursor:pointer;
+  }
+
+  /* ---------- Full screen overlays ---------- */
+  .overlay{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    background: radial-gradient(ellipse at center, rgba(10,20,28,0.75), rgba(2,8,12,0.94));
+    z-index: 50; flex-direction:column; text-align:center; padding: 20px;
+  }
+  .hidden{ display:none !important; }
+  .panel{
+    background: linear-gradient(180deg, #2a1b10, #17100a);
+    border: 3px solid var(--wood-light); border-radius: 14px;
+    padding: 34px 46px; max-width: 620px; box-shadow: 0 20px 60px rgba(0,0,0,0.7), inset 0 0 40px rgba(0,0,0,0.5);
+  }
+  .panel h1{
+    font-family: var(--font-display); font-size: 52px; color: var(--gold-bright); margin: 0 0 6px 0;
+    text-shadow: 0 3px 6px rgba(0,0,0,0.7); letter-spacing: 2px;
+  }
+  .panel h2{ font-family: var(--font-display); font-size: 30px; color: var(--gold-bright); margin: 0 0 14px 0; }
+  .panel p{ font-size: 17px; line-height: 1.5; color: var(--parchment); margin: 10px 0; }
+  .panel .sub{ color: var(--parchment-dark); font-size:15px; margin-bottom: 22px;}
+  .keyList{ text-align:left; display:inline-block; margin: 14px auto; font-size:15px; }
+  .keyList div{ margin: 5px 0; }
+  .keyList b{ color: var(--gold-bright); display:inline-block; min-width: 120px; }
+  button.playBtn{
+    font-family: var(--font-display); font-size: 24px; letter-spacing:1px;
+    background: linear-gradient(180deg, var(--gold-bright), var(--gold));
+    color: #2a1a06; border: none; border-radius: 8px; padding: 12px 38px; margin-top: 14px;
+    cursor:pointer; box-shadow: 0 6px 0 #7a5a10, 0 10px 20px rgba(0,0,0,0.5);
+    transition: transform 0.08s ease;
+  }
+  button.playBtn:active{ transform: translateY(4px); box-shadow: 0 2px 0 #7a5a10, 0 4px 10px rgba(0,0,0,0.5); }
+  #finalStats{ font-size:20px; color:var(--gold-bright); margin: 14px 0; }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div class="hud">
+  <div id="statusPanel">
+    <div id="shipName">The Wicked Wench</div>
+    <div class="barRow">
+      <div class="barLabel">Hull</div>
+      <div class="barTrack"><div class="barFill" id="healthFill" style="width:100%"></div></div>
+    </div>
+    <div class="barRow">
+      <div class="barLabel">Cannon</div>
+      <div class="barTrack"><div class="barFill" id="reloadFill" style="width:100%"></div></div>
+    </div>
+    <div class="statRow"><span>Doubloons</span><span id="goldValue">0</span></div>
+    <div class="statRow"><span>Ships Plundered</span><span id="killValue">0</span></div>
+  </div>
+
+  <div id="minimapWrap">
+    <div id="compassLabel">CHART</div>
+    <canvas id="minimap" width="170" height="170"></canvas>
+  </div>
+
+  <div id="treasurePanel" class="hidden">
+    <div id="treasureLabel">🗺️ Treasure Map</div>
+    <div id="treasureArrowRow">
+      <span id="treasureArrow">➤</span>
+      <span id="treasureDist">—</span>
+    </div>
+  </div>
+
+  <div id="toastArea"></div>
+  <div id="actionPrompt"></div>
+
+  <div id="controlsBar">
+    <span><b>W A S D</b> Sail</span>
+    <span><b>Mouse + Click</b> Fire Broadside</span>
+    <span><b>E</b> / <b>Right Click</b> Plunder / Repair</span>
+  </div>
+
+  <button id="muteBtn" title="Toggle sound">🔊</button>
+  <button id="toggleHelp" title="Toggle instructions">Help</button>
+</div>
+
+<div class="overlay" id="startOverlay">
+  <div class="panel">
+    <h1>⚓ Blackwater Bay ⚓</h1>
+    <div class="sub">a pirate's voyage</div>
+    <p>The seas are thick with merchant galleons ripe for plunder, and navy frigates who'd love
+       nothing more than to see you keel-hauled. Weaken a ship's hull, then close in to
+       plunder her cargo before she slips away or goes down with it.</p>
+    <div class="keyList">
+      <div><b>W / ↑</b> — Sail forward</div>
+      <div><b>S / ↓</b> — Reverse / brake</div>
+      <div><b>A D / ← →</b> — Turn the wheel</div>
+      <div><b>Mouse</b> — Aim your cannons</div>
+      <div><b>Left Click / Space</b> — Fire broadside</div>
+      <div><b>E</b> / <b>Right Click</b> — Plunder a surrendering ship, dig up treasure, or repair at a dock</div>
+    </div>
+    <p class="sub">Plunder a ship and you might come away with more than gold — keep an eye out for
+       a treasure map leading to Queen Victoria's stolen fortune, buried somewhere on these shores.</p>
+    <p class="sub">Mind the wind — she'll fill your sails or fight you the whole way.</p>
+    <p class="sub">Provoke a village and its archers will loose arrows at you (a sting, nothing more).
+       But harm a whale or dolphin, and every creature in these waters will turn on you at once —
+       and they won't stop until your ship is at the bottom of the sea.</p>
+    <button class="playBtn" id="startBtn">Set Sail</button>
+  </div>
+</div>
+
+<div id="mapReveal" class="hidden">
+  <div id="mapCard">
+    <div id="mapCardTitle">🗺️ A Treasure Map!</div>
+    <canvas id="mapRevealCanvas" width="260" height="190"></canvas>
+    <div id="mapCardSub">Queen Victoria's stolen treasure lies buried on that shore. Follow the chart's arrow to find it, then press <b>E</b> to dig.</div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endOverlay">
+  <div class="panel">
+    <h2 id="endTitle">Your Ship Has Sunk</h2>
+    <div id="finalStats"></div>
+    <p class="sub" id="endFlavor"></p>
+    <button class="playBtn" id="restartBtn">Sail Again</button>
+  </div>
+</div>
+
+<script type="module">
+"use strict";
+/* =======================================================================
+   BLACKWATER BAY — a top-down 2D pirate sailing & plunder game
+   Single-page client with externalized gameplay configuration.
+   ======================================================================= */
+
+// ---------------------------------------------------------------------
+// External gameplay configuration
+// ---------------------------------------------------------------------
+const DEFAULT_CONFIG = {"version":1,"runtime":{"maxDeltaSeconds":0.05,"devicePixelRatioCap":2,"worldSize":6400,"worldSeed":20260916,"worldBoundary":40,"spawnTimerInitialSeconds":6,"cameraFollowLeadDistance":40,"cameraFollowSmoothing":4,"physicsReferenceHz":60,"playerReverseThrottle":-0.5},"worldGeneration":{"islandCount":15,"maxIslandPlacementAttempts":400,"islandEdgeMargin":500,"centerSpawnExclusionRadius":700,"islandSeparationPadding":500,"islandRadiusMin":150,"islandRadiusMax":320,"coastlineSamples":32,"coastlineHarmonics":[{"frequencyMin":2,"frequencyMax":4,"amplitudeMin":0.1,"amplitudeMax":0.2},{"frequencyMin":4,"frequencyMax":7,"amplitudeMin":0.05,"amplitudeMax":0.11},{"frequencyMin":7,"frequencyMax":12,"amplitudeMin":0.02,"amplitudeMax":0.05}],"coastlineMinimumRadiusFactor":0.35,"treeCountMin":7,"treeCountMax":18,"treePlacementRadiusMin":0.35,"treePlacementRadiusMax":0.82,"treeScaleMin":0.75,"treeScaleMax":1.35,"rockIslandChance":0.55,"rockCountMin":2,"rockCountMax":5,"rockPlacementRadiusMin":0.9,"rockPlacementRadiusMax":1.02,"rockScaleMin":0.6,"rockScaleMax":1.2,"textureDensityPerRadius":0.35,"texturePlacementRadiusFactor":0.94,"textureRadiusMin":1,"textureRadiusMax":3,"dockCount":6,"dockLengthMin":140,"dockLengthMax":220,"villageMinimumIslandRadius":205,"villageChance":0.45,"villageCenterAngleJitter":0,"villageHutCountMin":5,"villageHutCountMax":10,"villageHutAngleSpread":0.6,"villageHutRadiusMin":0.5,"villageHutRadiusMax":0.86,"villageHutRotationJitter":0.3,"villageHutScaleMin":0.85,"villageHutScaleMax":1.25,"villageHutSmokeChance":0.3,"villageHutInitialSmokeMin":0,"villageHutInitialSmokeMax":2,"villageHutInitialArcherCooldownMin":0,"villageHutInitialArcherCooldownMax":2,"villageTentCountMin":1,"villageTentCountMax":4,"villageTentAngleSpread":0.7,"villageTentRadiusMin":0.4,"villageTentRadiusMax":0.78,"villageTentRotationJitter":0.4,"villageTentScaleMin":0.85,"villageTentScaleMax":1.2,"campfireJitterMin":-8,"campfireJitterMax":8,"villageEmberIntervalMin":0.12,"villageEmberIntervalMax":0.28,"villageAlertDuration":14,"villageSmokeIntervalMin":1.2,"villageSmokeIntervalMax":2.2,"villageAlertIslandRadiusFactor":1.3,"villageCampfireInitialEmberMin":0,"villageCampfireInitialEmberMax":1,"islandCollisionBroadPhaseFactor":1.6,"islandCollisionRadiusFactor":0.6,"spawnClearanceDefault":500},"spawning":{"findClearSpawnMaxAttempts":200,"findClearSpawnJitterMin":-1500,"findClearSpawnJitterMax":1500,"findClearSpawnBoundary":300,"initialEnemyCount":7,"enemyPopulationCap":9,"enemySpawnIntervalMin":7,"enemySpawnIntervalMax":14,"enemyWarshipChance":0.42,"enemySpawnWaterMargin":400,"enemySpawnClearance":260,"enemySpawnPlayerExclusionRadius":900,"enemySpawnPlayerPushDistance":1200,"wildlife":{"whaleCount":6,"whaleSpawnMargin":600,"whaleSpawnClearance":300,"whaleSpeed":34,"whaleTurnRate":0.35,"whaleBodyLength":78,"whaleBodyWidth":26,"dolphinPodCount":5,"dolphinSpawnMargin":500,"dolphinSpawnClearance":220,"dolphinPodSizeMin":3,"dolphinPodSizeMax":6,"dolphinPodSpread":40,"dolphinSpeed":62,"dolphinTurnRate":0.9,"dolphinBodyLength":30,"dolphinBodyWidth":11,"dolphinLeapChance":0.7,"whaleUnderInitialMin":4,"whaleUnderInitialMax":14,"dolphinUnderInitialMin":2,"dolphinUnderInitialMax":7,"whaleSurfaceMin":4,"whaleSurfaceMax":7.5,"whaleDiveUnderMin":10,"whaleDiveUnderMax":22,"dolphinSurfaceMin":4,"dolphinSurfaceMax":9,"dolphinNextLeapMin":0.6,"dolphinNextLeapMax":2.2,"dolphinRetryLeapMin":1,"dolphinRetryLeapMax":2.4,"dolphinPostLeapMin":2,"dolphinPostLeapMax":5,"dolphinUnderReturnMin":4,"dolphinUnderReturnMax":10,"dolphinLeapDuration":0.7,"whaleRisingDuration":1.1,"whaleDiveDuration":1.0,"whaleBlowChance":0.55,"whaleInitialBlowDelay":0.15,"whaleBlowIntervalMin":1.5,"whaleBlowIntervalMax":2.6,"whaleRippleIntervalMin":0.5,"whaleRippleIntervalMax":0.9,"wildlifeWanderMin":3,"wildlifeWanderMax":7,"enragedWanderMin":2,"enragedWanderMax":4,"initialWanderMin":2,"initialWanderMax":6,"initialRippleMin":0.4,"initialRippleMax":1.2,"whaleSurfaceVisibilityTarget":0.95,"whaleUnderVisibilityTarget":0.12,"dolphinSurfaceVisibilityTarget":1,"wanderAngleMin":-1.1,"wanderAngleMax":1.1,"whaleUnderSpeedFactor":0.85,"whaleNonUnderSpeedFactor":0.5,"whaleUnderVisibilityLerpRate":1.5,"whaleRisingVisibilityLerpRate":2.2,"whaleSurfacedVisibilityLerpRate":2.0,"whaleDivingVisibilityLerpRate":1.6,"dolphinUnderSpeedFactor":0.9,"dolphinNormalSpeedFactor":1.05,"dolphinLeapSpeedFactor":1.5,"dolphinUnderVisibilityLerpRate":1.8,"dolphinSurfaceVisibilityLerpRate":3.0,"fishSchools":{"schoolCount":9,"schoolSpawnMargin":700,"schoolSpawnClearance":360,"schoolSeparation":520,"fishCountMin":14,"fishCountMax":24,"schoolRadiusMin":42,"schoolRadiusMax":78,"fishBodyLengthMin":6,"fishBodyLengthMax":10,"fishBodyWidthMin":2.2,"fishBodyWidthMax":3.6,"fishSpeedMin":9,"fishSpeedMax":16,"turnRate":0.075,"wanderMin":12,"wanderMax":24,"wanderAngleMin":-0.42,"wanderAngleMax":0.42,"boundaryMargin":220,"memberDrift":5,"memberAngleJitter":0.38,"bodyAlpha":0.68,"spawnJitterMin":-1500,"spawnJitterMax":1500}},"enemySpawnMaxAttempts":40,"enemyInitialRingMin":1050,"enemyInitialRingMax":1800,"enemySpawnSeparation":180,"fishingVessels":{"count":3,"spawnMargin":520,"spawnClearance":340,"spawnPlayerExclusionRadius":700,"spawnSeparation":240,"maxActive":3,"schoolSearchDistance":2200,"schoolApproachOffset":105,"schoolPassPadding":90,"deployDuration":0.95,"retrieveDuration":0.85,"unloadDuration":2.2,"dockArrivalDistance":78,"fishHoldCapacity":120,"fishPerPassMin":16,"fishPerPassMax":28,"passThrottle":0.72,"approachThrottle":0.58,"dockThrottle":0.82,"unloadParticleInterval":0.14,"wakeScale":0.85,"netSprite":"assets/ships/fishing_net.png","netTrailLengthFactor":1.42,"netSpreadFactor":1.65,"netAlpha":0.92}},"treasure":{"mapDropChance":0.65,"digRadius":170,"shoreRadiusMin":0.8,"shoreRadiusMax":0.95,"rewardMin":220,"rewardMax":480,"burstParticleCount":30,"burstSpeedMin":40,"burstSpeedMax":170,"burstVerticalSpeedMin":120,"burstVerticalSpeedMax":260,"sparkleIntervalMin":0.3,"sparkleIntervalMax":0.65,"sparkleSpeedMin":4,"sparkleSpeedMax":16,"sparkleVerticalSpeedMin":20,"sparkleVerticalSpeedMax":46,"sparkleLifeMin":0.6,"sparkleLifeMax":1.0,"revealDurationSeconds":4.8},"combat":{"arrowRange":380,"arrowSpeed":300,"arrowDamage":1,"arrowAimSpreadRadians":0.09,"arrowLeadMaxSeconds":1.1,"arrowLeadFactor":0.5,"arrowCooldownMin":1.6,"arrowCooldownMax":2.8,"arrowTrailLength":5,"cannonballLifeSeconds":2.2,"cannonballRadius":4.5,"cannonballTrailLength":6,"cannonballIslandCollisionRadius":2,"cannonballWildlifeCollisionRadiusFactor":0.6,"villageAlertHutRadius":70,"sinkingDurationSeconds":2.0,"surrenderHealthFraction":0.25,"surrenderGoldFraction":0.6,"plunderGoldMultiplier":1.5,"dockRepairRange":170,"dockRepairFraction":0.35,"shipCollisionDamping":0.9,"islandCollisionSpeedFactor":0.35,"playerHitKnockbackSpeed":55,"wildlife":{"whaleEnragedSpeedMultiplier":2.1,"dolphinEnragedSpeedMultiplier":1.9,"whaleRamDamageMin":16,"whaleRamDamageMax":24,"dolphinRamDamageMin":7,"dolphinRamDamageMax":12,"ramCooldownSeconds":1.5,"ramHitRadiusFactor":0.55},"waterSplashParticleCount":8,"hitSplashParticleCount":10,"sinkingBubbleChance":0.3,"sinkingBubbleOffsetMin":-10,"sinkingBubbleOffsetMax":10,"sinkingBubbleRiseSpeed":-10,"arrowLifetimePaddingSeconds":0.15,"arrowIslandCollisionRadius":1,"cannonballOutOfBoundsMargin":0,"shipHitRadiusFactor":0.55,"ramming":{"enabled":true,"minImpactSpeed":18,"baseDamage":4,"speedDamage":28,"rammingShipDamageMultiplier":0.35,"broadsideDamageMultiplier":1.45,"bowSternDamageMultiplier":0.75,"broadsideThreshold":0.35,"bowSternThreshold":0.8,"cooldownSeconds":0.9}},"ships":{"player":{"hullLength":52,"hullWidth":19,"maxHealth":120,"maxSpeed":165,"turnRate":1.7,"cannonRange":520,"cannonDamage":13,"cannonCooldown":1.1},"warship":{"hullLength":58,"hullWidth":20,"maxHealth":90,"maxSpeed":150,"turnRate":1.5,"cannonRange":480,"cannonDamage":9,"cannonCooldown":1.5,"goldMin":70,"goldMax":130,"aggroRange":650},"merchant":{"hullLength":64,"hullWidth":24,"maxHealth":55,"maxSpeed":95,"turnRate":1.0,"cannonRange":0,"cannonDamage":0,"cannonCooldown":999,"goldMin":50,"goldMax":110,"aggroRange":1},"cannon":{"count":3,"spreadRadians":0.1,"muzzleSpeed":380,"alongHullFactor":0.28,"sideOffset":4,"muzzleSmokeCount":6},"movement":{"windBonusFactor":0.22,"accelerationWhenThrottled":60,"accelerationWhenIdle":30,"idleDragPer60Hz":0.985,"turnFactorBase":0.35,"turnFactorSpeedWeight":0.65,"wakeIntervalSeconds":0.07,"wakeMinSpeed":8},"ai":{"waypointArrivalDistance":120,"dockWaypointChance":0.5,"dockWaypointJitterMin":-60,"dockWaypointJitterMax":60,"randomWaypointMargin":400,"patrolSteerThrottle":0.55,"attackExitMultiplier":1.6,"attackOrbitRadiusFactor":0.7,"attackCloseSteerThrottle":0.4,"attackFarSteerThrottle":1.0,"attackBroadsideAngleTolerance":0.5,"fleeDistance":400,"fleeExitMultiplier":2.0,"steerInputGain":2.2,"hardTurnAngle":2.4,"hardTurnThrottle":0.3,"attackBroadsideAimMode":"always_align","navigation":{"enabled":true,"sampleCount":24,"clearancePadding":38,"edgeSampleStep":28,"nearestNeighborCount":6,"arrivalDistance":55,"replanCooldownSeconds":0.5,"validationIntervalSeconds":0.55,"relevanceCorridorPadding":260,"maxRelevantIslands":6,"ringOffset":18}},"defaults":{"hullLength":44,"hullWidth":18,"cannonRange":520,"cannonDamage":8,"cannonCooldown":1.3,"aggroRange":620},"visual":{"player":{"scale":2.3,"mastCount":1,"mastPositions":[0.03],"sailScale":1.0,"sprite":"assets/ships/player.png"},"warship":{"scale":2.3,"mastCount":3,"mastPositions":[-0.2,0.0,0.17],"sailScale":0.94,"sprite":"assets/ships/warship.png"},"merchant":{"scale":2.3,"mastCount":2,"mastPositions":[-0.19,0.16],"sailScale":0.92,"sprite":"assets/ships/merchant.png"},"common":{"shadowOffsetX":3.5,"shadowOffsetY":4.5,"outlineWidth":1.15,"deckInset":0.78,"plankSpacing":4.2,"mastRadius":1.55,"sailBillow":0.22,"sailStrokeWidth":0.65,"riggingWidth":0.65,"wakeLength":1.35,"wakeWidth":0.7,"topDownSailSpanFactor":0.92,"topDownSailLongFactor":0.25},"fishing":{"scale":1.85,"mastCount":1,"mastPositions":[0.0],"sailScale":0.9,"sprite":"assets/ships/fishing.png"}},"fishing":{"hullLength":56,"hullWidth":20,"maxHealth":58,"maxSpeed":82,"turnRate":1.05,"cannonRange":0,"cannonDamage":0,"cannonCooldown":999,"goldMin":45,"goldMax":85,"aggroRange":1}},"interaction":{"plunderRange":140,"actionPromptPlunderRange":140,"treasurePromptRadius":170,"toastDurationSeconds":3.1},"wind":{"directionChangeIntervalMin":20,"directionChangeIntervalMax":40,"directionTurnRateFactor":0.05},"particles":{"defaultDrag":0.98,"defaultGravityZ":280},"audio":{"enabledByDefault":true,"wildlifeEnabled":false,"cannonNoiseDuration":0.5,"cannonNoiseGain":0.5,"cannonFilterFrequency":900,"cannonToneFrequency":90,"cannonToneDuration":0.35,"hitNoiseDuration":0.25,"hitNoiseGain":0.35,"hitFilterFrequency":2200,"splashNoiseDuration":0.35,"splashNoiseGain":0.18,"splashFilterFrequency":500,"softSplashNoiseDuration":0.3,"softSplashNoiseGain":0.08,"softSplashFilterFrequency":700,"blowNoiseDuration":0.55,"blowNoiseGain":0.16,"blowFilterFrequency":2600,"sinkNoiseDuration":1.1,"sinkNoiseGain":0.3,"sinkFilterFrequency":300,"coinTone1Frequency":1400,"coinTone1Duration":0.09,"coinTone1Gain":0.12,"coinTone2Frequency":1800,"coinTone2Duration":0.12,"coinTone2Gain":0.1}};
+
+function mergeConfig(base, override){
+  if(!override || typeof override !== 'object') return JSON.parse(JSON.stringify(base));
+  const out = JSON.parse(JSON.stringify(base));
+  for(const [key, value] of Object.entries(override)){
+    if(value && typeof value === 'object' && !Array.isArray(value) && out[key] && typeof out[key] === 'object' && !Array.isArray(out[key])){
+      out[key] = mergeConfig(out[key], value);
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+async function loadGameConfig(){
+  try{
+    const response = await fetch('./config/gameplay.json', { cache:'no-store' });
+    if(!response.ok) throw new Error(`HTTP ${response.status}`);
+    const external = await response.json();
+    if(!external || typeof external !== 'object') throw new Error('Configuration root must be an object');
+    if(external.version !== DEFAULT_CONFIG.version){
+      throw new Error(`Unsupported configuration version: ${external.version}`);
+    }
+    console.info('[Blackwater Bay] Loaded external gameplay configuration.');
+    return mergeConfig(DEFAULT_CONFIG, external);
+  }catch(err){
+    console.warn('[Blackwater Bay] Could not load config/gameplay.json; using built-in defaults.', err);
+    return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+  }
+}
+
+const CONFIG = await loadGameConfig();
+
+// ---------------------------------------------------------------------
+// Reference ship artwork
+// ---------------------------------------------------------------------
+// Cropped from the supplied Gemini reference image and canonicalized so the
+// bow points along local +X. Ship.heading remains the sole source of truth for
+// movement, collision, cannon aiming, AI, plundering, and all other mechanics.
+const SHIP_SPRITES = {
+  player: new Image(),
+  merchant: new Image(),
+  warship: new Image(),
+  fishing: new Image()
+};
+const FISHING_NET_SPRITE = new Image();
+for(const type of Object.keys(SHIP_SPRITES)){
+  SHIP_SPRITES[type].decoding = 'async';
+  SHIP_SPRITES[type].src = CONFIG.ships.visual[type].sprite;
+}
+FISHING_NET_SPRITE.decoding = 'async';
+FISHING_NET_SPRITE.src = CONFIG.spawning.fishingVessels.netSprite;
+
+
+// ---------------------------------------------------------------------
+// Utility
+// ---------------------------------------------------------------------
+const TAU = Math.PI * 2;
+function clamp(v,a,b){ return Math.max(a, Math.min(b,v)); }
+function lerp(a,b,t){ return a + (b-a)*t; }
+function dist(x1,y1,x2,y2){ return Math.hypot(x2-x1, y2-y1); }
+function angDiff(a,b){ let d = (b-a) % TAU; if(d>Math.PI) d-=TAU; if(d<-Math.PI) d+=TAU; return d; }
+function randRange(rng,a,b){ return a + rng()*(b-a); }
+function choice(rng,arr){ return arr[Math.floor(rng()*arr.length)]; }
+// Deterministic pseudo-random value in [0,1) from a position, for cosmetic
+// per-object variety (tree lean, thatch texture, flame flicker phase...)
+// that should NOT consume the seeded world-gen `rng` stream — using this
+// instead of rng() means adding new cosmetic variation never reshuffles
+// island/dock/village/wildlife placement elsewhere. See ARCHITECTURE.md §5.
+function hash01(x,y){
+  const s = Math.sin(x*12.9898 + y*78.233) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+// seeded RNG (mulberry32) for consistent world generation
+function makeRNG(seed){
+  let a = seed >>> 0;
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------------------------------------------------------------------
+// Audio (synthesized, no external files)
+// ---------------------------------------------------------------------
+const Audio2 = {
+  ctx: null, muted: !CONFIG.audio.enabledByDefault,
+  init(){ if(!this.ctx){ try{ this.ctx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ this.ctx=null; } } },
+  tone(freq, dur, type, gainStart, delay){
+    if(this.muted || !this.ctx) return;
+    const t0 = this.ctx.currentTime + (delay||0);
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type||'sine'; osc.frequency.setValueAtTime(freq, t0);
+    gain.gain.setValueAtTime(gainStart!=null?gainStart:0.2, t0);
+    gain.gain.exponentialRampToValueAtTime(0.001, t0+dur);
+    osc.connect(gain); gain.connect(this.ctx.destination);
+    osc.start(t0); osc.stop(t0+dur+0.02);
+  },
+  noise(dur, gainStart, filterFreq){
+    if(this.muted || !this.ctx) return;
+    const bufferSize = Math.floor(this.ctx.sampleRate * dur);
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for(let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1) * Math.pow(1-i/bufferSize,1.5);
+    const src = this.ctx.createBufferSource(); src.buffer = buffer;
+    const filt = this.ctx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value = filterFreq||1200;
+    const gain = this.ctx.createGain(); gain.gain.value = gainStart!=null?gainStart:0.3;
+    src.connect(filt); filt.connect(gain); gain.connect(this.ctx.destination);
+    src.start();
+  },
+  cannon(){ this.noise(CONFIG.audio.cannonNoiseDuration, CONFIG.audio.cannonNoiseGain, CONFIG.audio.cannonFilterFrequency); this.tone(CONFIG.audio.cannonToneFrequency, CONFIG.audio.cannonToneDuration,'sawtooth',0.3,0); },
+  hit(){ this.noise(CONFIG.audio.hitNoiseDuration, CONFIG.audio.hitNoiseGain, CONFIG.audio.hitFilterFrequency); },
+  wildlifeHit(){ if(!this.wildlifeEnabled()) return; this.hit(); },
+  splash(){ this.noise(CONFIG.audio.splashNoiseDuration, CONFIG.audio.splashNoiseGain, CONFIG.audio.splashFilterFrequency); },
+  splashSoft(){ if(!this.wildlifeEnabled()) return; this.noise(CONFIG.audio.softSplashNoiseDuration, CONFIG.audio.softSplashNoiseGain, CONFIG.audio.softSplashFilterFrequency); },
+  wildlifeEnabled(){ return CONFIG.audio.wildlifeEnabled !== false; },
+  blow(){ if(!this.wildlifeEnabled()) return; this.noise(CONFIG.audio.blowNoiseDuration, CONFIG.audio.blowNoiseGain, CONFIG.audio.blowFilterFrequency); this.tone(220,0.5,'sine',0.05,0.02); },
+  sink(){ this.noise(CONFIG.audio.sinkNoiseDuration, CONFIG.audio.sinkNoiseGain, CONFIG.audio.sinkFilterFrequency); this.tone(60,1.0,'sine',0.2,0.05); },
+  coin(){ this.tone(CONFIG.audio.coinTone1Frequency,CONFIG.audio.coinTone1Duration,'square',CONFIG.audio.coinTone1Gain,0); this.tone(CONFIG.audio.coinTone2Frequency,CONFIG.audio.coinTone2Duration,'square',CONFIG.audio.coinTone2Gain,0.06); },
+  plunder(){ this.tone(500,0.15,'triangle',0.15,0); this.tone(700,0.15,'triangle',0.15,0.08); this.tone(900,0.2,'triangle',0.15,0.16); },
+  mapFound(){ this.tone(700,0.12,'square',0.12,0); this.tone(900,0.14,'square',0.12,0.09); this.tone(1200,0.22,'square',0.14,0.18); this.noise(0.2,0.08,4000); },
+  treasure(){
+    this.tone(600,0.18,'triangle',0.18,0); this.tone(800,0.18,'triangle',0.18,0.1);
+    this.tone(1000,0.18,'triangle',0.18,0.2); this.tone(1300,0.4,'triangle',0.22,0.32);
+    this.noise(0.5,0.16,3200);
+  },
+};
+
+// ---------------------------------------------------------------------
+// Canvas setup
+// ---------------------------------------------------------------------
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let W=0,H=0, DPR = Math.min(window.devicePixelRatio||1, CONFIG.runtime.devicePixelRatioCap);
+function resize(){
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W*DPR; canvas.height = H*DPR;
+  canvas.style.width = W+'px'; canvas.style.height = H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------------------------------------------------------------------
+// World generation
+// ---------------------------------------------------------------------
+const WORLD = { size: CONFIG.runtime.worldSize };
+const rng = makeRNG(CONFIG.runtime.worldSeed);
+
+// Build a smooth, irregular coastline as a "radius per angle" function
+// (a star-shaped polygon), which avoids the blobby/holey look of unioned
+// circles and instead reads as a real island silhouette.
+function makeCoastline(radius){
+  const N = CONFIG.worldGeneration.coastlineSamples;
+  // layered sine harmonics with random phase give a natural, rounded-but-
+  // irregular coastline (bays and headlands) without spiky noise.
+  const harmonics = [
+    { n: Math.floor(randRange(rng,CONFIG.worldGeneration.coastlineHarmonics[0].frequencyMin,CONFIG.worldGeneration.coastlineHarmonics[0].frequencyMax)), amp: randRange(rng,CONFIG.worldGeneration.coastlineHarmonics[0].amplitudeMin,CONFIG.worldGeneration.coastlineHarmonics[0].amplitudeMax), phase: randRange(rng,0,TAU) },
+    { n: Math.floor(randRange(rng,CONFIG.worldGeneration.coastlineHarmonics[1].frequencyMin,CONFIG.worldGeneration.coastlineHarmonics[1].frequencyMax)), amp: randRange(rng,CONFIG.worldGeneration.coastlineHarmonics[1].amplitudeMin,CONFIG.worldGeneration.coastlineHarmonics[1].amplitudeMax), phase: randRange(rng,0,TAU) },
+    { n: Math.floor(randRange(rng,CONFIG.worldGeneration.coastlineHarmonics[2].frequencyMin,CONFIG.worldGeneration.coastlineHarmonics[2].frequencyMax)), amp: randRange(rng,CONFIG.worldGeneration.coastlineHarmonics[2].amplitudeMin,CONFIG.worldGeneration.coastlineHarmonics[2].amplitudeMax), phase: randRange(rng,0,TAU) },
+  ];
+  const raw = [];
+  for(let i=0;i<N;i++){
+    const theta = (i/N)*TAU;
+    let mod = 1;
+    for(const h of harmonics) mod += h.amp*Math.sin(theta*h.n + h.phase);
+    raw.push(Math.max(CONFIG.worldGeneration.coastlineMinimumRadiusFactor, mod));
+  }
+  // light smoothing pass so neighbouring points don't kink
+  const smoothed = raw.map((v,i)=> (raw[(i-1+N)%N]+v+raw[(i+1)%N])/3 );
+  return smoothed.map(m=> m*radius);
+}
+function radiusAt(island, theta){
+  const N = island.radii.length;
+  const t = ((theta%TAU)+TAU)%TAU;
+  const idx = t/TAU*N;
+  const i0 = Math.floor(idx)%N, i1=(i0+1)%N;
+  const frac = idx-Math.floor(idx);
+  return lerp(island.radii[i0], island.radii[i1], frac);
+}
+function islandPolygonPoints(island, scale){
+  const N = island.radii.length;
+  const pts = [];
+  for(let i=0;i<N;i++){
+    const theta = (i/N)*TAU;
+    const r = island.radii[i]*scale;
+    pts.push({ x: Math.cos(theta)*r, y: Math.sin(theta)*r });
+  }
+  return pts;
+}
+
+function genIslands(){
+  const islands = [];
+  const count = CONFIG.worldGeneration.islandCount;
+  let attempts = 0;
+  while(islands.length < count && attempts < CONFIG.worldGeneration.maxIslandPlacementAttempts){
+    attempts++;
+    const x = randRange(rng, CONFIG.worldGeneration.islandEdgeMargin, WORLD.size-CONFIG.worldGeneration.islandEdgeMargin);
+    const y = randRange(rng, CONFIG.worldGeneration.islandEdgeMargin, WORLD.size-CONFIG.worldGeneration.islandEdgeMargin);
+    // keep clear of center spawn
+    if(dist(x,y, WORLD.size/2, WORLD.size/2) < CONFIG.worldGeneration.centerSpawnExclusionRadius) continue;
+    let tooClose = false;
+    for(const isl of islands){ if(dist(x,y,isl.x,isl.y) < isl.radius + CONFIG.worldGeneration.islandSeparationPadding){ tooClose = true; break; } }
+    if(tooClose) continue;
+    const radius = randRange(rng, CONFIG.worldGeneration.islandRadiusMin, CONFIG.worldGeneration.islandRadiusMax);
+    const radii = makeCoastline(radius);
+    const avgR = radii.reduce((a,b)=>a+b,0)/radii.length;
+
+    // trees, kept comfortably inside the coastline at their own angle
+    const trees = [];
+    const treeCount = Math.floor(randRange(rng,CONFIG.worldGeneration.treeCountMin,CONFIG.worldGeneration.treeCountMax));
+    for(let i=0;i<treeCount;i++){
+      const a = randRange(rng,0,TAU);
+      const maxR = radiusAt({radii}, a) * randRange(rng,CONFIG.worldGeneration.treePlacementRadiusMin,CONFIG.worldGeneration.treePlacementRadiusMax);
+      trees.push({ dx: Math.cos(a)*maxR, dy: Math.sin(a)*maxR, s: randRange(rng,CONFIG.worldGeneration.treeScaleMin,CONFIG.worldGeneration.treeScaleMax) });
+    }
+    // small rocky outcrops along the shore, on about half the islands
+    const rocks = [];
+    if(rng()<CONFIG.worldGeneration.rockIslandChance){
+      const rockCount = Math.floor(randRange(rng,CONFIG.worldGeneration.rockCountMin,CONFIG.worldGeneration.rockCountMax));
+      for(let i=0;i<rockCount;i++){
+        const a = randRange(rng,0,TAU);
+        const r = radiusAt({radii}, a) * randRange(rng,CONFIG.worldGeneration.rockPlacementRadiusMin,CONFIG.worldGeneration.rockPlacementRadiusMax);
+        rocks.push({ dx: Math.cos(a)*r, dy: Math.sin(a)*r, s: randRange(rng,CONFIG.worldGeneration.rockScaleMin,CONFIG.worldGeneration.rockScaleMax), rot: randRange(rng,0,TAU) });
+      }
+    }
+    // fixed grass/terrain texture speckle so the interior doesn't look flat
+    const texture = [];
+    const texCount = Math.floor(radius*CONFIG.worldGeneration.textureDensityPerRadius);
+    for(let i=0;i<texCount;i++){
+      const a = randRange(rng,0,TAU);
+      const maxR = radiusAt({radii}, a) * Math.sqrt(rng()) * CONFIG.worldGeneration.texturePlacementRadiusFactor;
+      texture.push({ dx: Math.cos(a)*maxR, dy: Math.sin(a)*maxR, r: randRange(rng,CONFIG.worldGeneration.textureRadiusMin,CONFIG.worldGeneration.textureRadiusMax), shade: rng() });
+    }
+    islands.push({ x,y, radius:avgR, radii, trees, rocks, texture, hasDock:false });
+  }
+  return islands;
+}
+
+function genDocks(islands){
+  const docks = [];
+  const dockCandidates = [...islands].sort(()=>rng()-0.5).slice(0, CONFIG.worldGeneration.dockCount);
+  for(const isl of dockCandidates){
+    isl.hasDock = true;
+    const angle = randRange(rng,0,TAU);
+    const baseR = radiusAt(isl, angle)*0.97;
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    const startX = isl.x + dx*baseR, startY = isl.y + dy*baseR;
+    const length = randRange(rng,CONFIG.worldGeneration.dockLengthMin,CONFIG.worldGeneration.dockLengthMax);
+    const endX = startX + dx*length, endY = startY + dy*length;
+    docks.push({ x:startX, y:startY, ex:endX, ey:endY, angle, length, island: isl, cx:(startX+endX)/2, cy:(startY+endY)/2 });
+  }
+  return docks;
+}
+
+// Small fishing villages: only islands with enough room get one, and even
+// among those, only some do — so the coastline stays varied.
+function genVillages(islandsList, docksList){
+  for(const isl of islandsList){
+    isl.village = null;
+    if(isl.radius < CONFIG.worldGeneration.villageMinimumIslandRadius) continue; // too small to hold a settlement
+    if(rng() > CONFIG.worldGeneration.villageChance) continue; // not every eligible island gets one
+    const relatedDock = docksList.find(d=>d.island===isl);
+    const centerAngle = relatedDock ? relatedDock.angle : randRange(rng,0,TAU);
+    const hutCount = Math.floor(randRange(rng,CONFIG.worldGeneration.villageHutCountMin,CONFIG.worldGeneration.villageHutCountMax));
+    const huts = [];
+    for(let i=0;i<hutCount;i++){
+      const a = centerAngle + randRange(rng,-CONFIG.worldGeneration.villageHutAngleSpread,CONFIG.worldGeneration.villageHutAngleSpread);
+      const rFrac = randRange(rng,CONFIG.worldGeneration.villageHutRadiusMin,CONFIG.worldGeneration.villageHutRadiusMax);
+      const localR = radiusAt(isl,a) * rFrac;
+      huts.push({
+        dx: Math.cos(a)*localR, dy: Math.sin(a)*localR,
+        rot: a + Math.PI/2 + randRange(rng,-CONFIG.worldGeneration.villageHutRotationJitter,CONFIG.worldGeneration.villageHutRotationJitter),
+        s: randRange(rng,CONFIG.worldGeneration.villageHutScaleMin,CONFIG.worldGeneration.villageHutScaleMax),
+        roofColor: choice(rng, ['#8a4a35','#7a3f2c','#96552f','#7d4830']),
+        smokes: rng()<CONFIG.worldGeneration.villageHutSmokeChance, smokeTimer: randRange(rng,CONFIG.worldGeneration.villageHutInitialSmokeMin,CONFIG.worldGeneration.villageHutInitialSmokeMax),
+        archerCooldown: randRange(rng,CONFIG.worldGeneration.villageHutInitialArcherCooldownMin,CONFIG.worldGeneration.villageHutInitialArcherCooldownMax)
+      });
+    }
+    // a few canvas tents pitched between the huts
+    const tentCount = Math.floor(randRange(rng,CONFIG.worldGeneration.villageTentCountMin,CONFIG.worldGeneration.villageTentCountMax));
+    const tents = [];
+    for(let i=0;i<tentCount;i++){
+      const a = centerAngle + randRange(rng,-CONFIG.worldGeneration.villageTentAngleSpread,CONFIG.worldGeneration.villageTentAngleSpread);
+      const rFrac = randRange(rng,CONFIG.worldGeneration.villageTentRadiusMin,CONFIG.worldGeneration.villageTentRadiusMax);
+      const localR = radiusAt(isl,a) * rFrac;
+      tents.push({
+        dx: Math.cos(a)*localR, dy: Math.sin(a)*localR,
+        rot: a + Math.PI/2 + randRange(rng,-CONFIG.worldGeneration.villageTentRotationJitter,CONFIG.worldGeneration.villageTentRotationJitter),
+        s: randRange(rng,CONFIG.worldGeneration.villageTentScaleMin,CONFIG.worldGeneration.villageTentScaleMax),
+        color: choice(rng, ['#cfc39c','#c2b58c','#b9ab86','#d3c8a4'])
+      });
+    }
+    // a communal campfire at the huts' centroid — the village's gathering point
+    let fx=0, fy=0;
+    for(const h of huts){ fx+=h.dx; fy+=h.dy; }
+    fx/=huts.length; fy/=huts.length;
+    const campfire = { dx: fx + randRange(rng,CONFIG.worldGeneration.campfireJitterMin,CONFIG.worldGeneration.campfireJitterMax), dy: fy + randRange(rng,CONFIG.worldGeneration.campfireJitterMin,CONFIG.worldGeneration.campfireJitterMax) };
+    isl.village = { huts, tents, campfire, centerAngle, alerted:false, alertTimer:0, emberTimer: randRange(rng,CONFIG.worldGeneration.villageCampfireInitialEmberMin,CONFIG.worldGeneration.villageCampfireInitialEmberMax) };
+  }
+}
+
+const islands = genIslands();
+const docks = genDocks(islands);
+genVillages(islands, docks);
+
+// ---------------------------------------------------------------------
+// Treasure maps — Queen Victoria's stolen treasure
+// A plundered ship has a chance to hand over a treasure map pointing to
+// a buried stash near the shore of one of the world's islands. Only one
+// hunt is active at a time. See ARCHITECTURE.md for the full writeup.
+// ---------------------------------------------------------------------
+// NOTE: this is set HIGH on purpose for testing/tuning — dial back to
+// something like 0.12-0.18 once the feature feels good, so maps stay a
+// nice surprise rather than a near-guaranteed drop.
+const TREASURE_MAP_CHANCE = CONFIG.treasure.mapDropChance;
+const TREASURE_DIG_RADIUS = CONFIG.treasure.digRadius; // same order as the dock repair radius
+let treasureHunt = null; // { island, angle, rFrac, markX, markY, reward, pulseT, sparkleTimer }
+let mapRevealTimer = null;
+
+function islandCollision(x,y,r){
+  // returns push vector if colliding with any island's coastline, else null
+  for(const isl of islands){
+    const dx = x-isl.x, dy = y-isl.y;
+    const d = Math.hypot(dx,dy);
+    if(d > isl.radius*CONFIG.worldGeneration.islandCollisionBroadPhaseFactor) continue; // cheap broad-phase reject
+    const theta = Math.atan2(dy,dx);
+    const rr = radiusAt(isl, theta) + r*CONFIG.worldGeneration.islandCollisionRadiusFactor;
+    if(d < rr){
+      const nx = dx/(d||1), ny = dy/(d||1);
+      return { nx, ny, overlap: rr-d };
+    }
+  }
+  return null;
+}
+function nearestDock(x,y,maxDist){
+  let best=null, bd=Infinity;
+  for(const d of docks){
+    const dd = dist(x,y,d.cx,d.cy);
+    if(dd<bd){ bd=dd; best=d; }
+  }
+  if(best && bd<=maxDist) return best;
+  return null;
+}
+// ---------------------------------------------------------------------
+// ---------------------------------------------------------------------
+// Island-aware navigation — Milestone 1 (corrective revision)
+// Patrol routing only. This layer chooses safe intermediate world points;
+// existing Ship steering, movement physics, and islandCollision remain
+// authoritative.
+//
+// Performance rules:
+//   1. Test the direct segment first and return it when clear.
+//   2. Only build routing candidates for islands near the blocked route.
+//   3. Connect ring neighbors explicitly so an island is always traversable
+//      around either side when geometry permits.
+//   4. Validate the active route periodically, not every render frame.
+//   5. Never fall back to steering directly into a blocked/unsafe target.
+// ---------------------------------------------------------------------
+function navigationClearance(ship){
+  const cfg=CONFIG.ships.ai.navigation;
+  return ship.hitRadius + cfg.clearancePadding;
+}
+
+function navigationIslandMaxRadius(isl){
+  if(!isl.__navMaxRadius) isl.__navMaxRadius=Math.max(...isl.radii);
+  return isl.__navMaxRadius;
+}
+
+function pointInsideExpandedIsland(x,y,isl,clearance){
+  const dx=x-isl.x, dy=y-isl.y;
+  const d=Math.hypot(dx,dy);
+  if(d > navigationIslandMaxRadius(isl) + clearance) return false;
+  const theta=Math.atan2(dy,dx);
+  return d < radiusAt(isl,theta) + clearance;
+}
+
+function pointSegmentDistance(px,py,a,b){
+  const vx=b.x-a.x, vy=b.y-a.y;
+  const len2=vx*vx+vy*vy;
+  const t=clamp(((px-a.x)*vx+(py-a.y)*vy)/(len2||1),0,1);
+  const qx=a.x+vx*t, qy=a.y+vy*t;
+  return Math.hypot(px-qx,py-qy);
+}
+
+function segmentBlockedByIsland(a,b,isl,clearance){
+  const vx=b.x-a.x, vy=b.y-a.y;
+  const length=Math.hypot(vx,vy);
+  const maxR=navigationIslandMaxRadius(isl)+clearance;
+  if(pointSegmentDistance(isl.x,isl.y,a,b)>maxR) return false;
+
+  const step=CONFIG.ships.ai.navigation.edgeSampleStep;
+  const samples=Math.max(6,Math.ceil(length/step));
+  for(let i=0;i<=samples;i++){
+    const u=i/samples;
+    const x=a.x+vx*u, y=a.y+vy*u;
+    if(pointInsideExpandedIsland(x,y,isl,clearance)) return true;
+  }
+  return false;
+}
+
+function segmentClearForShip(a,b,ship){
+  const clearance=navigationClearance(ship);
+  for(const isl of islands){
+    if(segmentBlockedByIsland(a,b,isl,clearance)) return false;
+  }
+  return true;
+}
+
+function sanitizeNavigationTarget(ship,target){
+  const clearance=navigationClearance(ship)+18;
+  let out={x:target.x,y:target.y};
+  // Patrol waypoints can occasionally land on an island. Project such a
+  // destination just outside the real coastline instead of allowing a ship
+  // to pursue an impossible point forever.
+  for(let pass=0;pass<4;pass++){
+    let moved=false;
+    for(const isl of islands){
+      if(!pointInsideExpandedIsland(out.x,out.y,isl,clearance)) continue;
+      let dx=out.x-isl.x, dy=out.y-isl.y;
+      if(Math.hypot(dx,dy)<1){ dx=ship.x-isl.x; dy=ship.y-isl.y; }
+      if(Math.hypot(dx,dy)<1){ dx=1; dy=0; }
+      const theta=Math.atan2(dy,dx);
+      const r=radiusAt(isl,theta)+clearance;
+      out={x:isl.x+Math.cos(theta)*r, y:isl.y+Math.sin(theta)*r};
+      moved=true;
+    }
+    if(!moved) break;
+  }
+  return out;
+}
+
+function findRelevantNavigationIslands(start,target,ship){
+  const clearance=navigationClearance(ship);
+  const direct=[];
+  const nearby=[];
+  const corridor=clearance+CONFIG.ships.ai.navigation.relevanceCorridorPadding;
+  for(let islandIndex=0;islandIndex<islands.length;islandIndex++){
+    const isl=islands[islandIndex];
+    const blocked=segmentBlockedByIsland(start,target,isl,clearance);
+    const d=pointSegmentDistance(isl.x,isl.y,start,target);
+    if(blocked) direct.push({isl,islandIndex,d,blocked:true});
+    else if(d<=navigationIslandMaxRadius(isl)+corridor) nearby.push({isl,islandIndex,d,blocked:false});
+  }
+  direct.sort((a,b)=>a.d-b.d);
+  nearby.sort((a,b)=>a.d-b.d);
+  const maxRelevant=Math.max(1,CONFIG.ships.ai.navigation.maxRelevantIslands);
+  const out=[];
+  for(const item of direct){ if(!out.some(x=>x.islandIndex===item.islandIndex)) out.push(item); }
+  for(const item of nearby){
+    if(out.length>=maxRelevant) break;
+    if(!out.some(x=>x.islandIndex===item.islandIndex)) out.push(item);
+  }
+  return out;
+}
+
+function buildNavigationNodes(ship,start,target,relevant){
+  const cfg=CONFIG.ships.ai.navigation;
+  const clearance=navigationClearance(ship);
+  const nodes=[
+    {x:start.x,y:start.y,kind:'start',islandIndex:-1,ringIndex:-1},
+    {x:target.x,y:target.y,kind:'goal',islandIndex:-1,ringIndex:-1}
+  ];
+  const ringCount=Math.max(24,cfg.sampleCount);
+  for(const item of relevant){
+    const isl=item.isl;
+    for(let i=0;i<ringCount;i++){
+      const theta=(i/ringCount)*TAU;
+      const r=radiusAt(isl,theta)+clearance+cfg.ringOffset;
+      const x=isl.x+Math.cos(theta)*r;
+      const y=isl.y+Math.sin(theta)*r;
+      if(x<CONFIG.runtime.worldBoundary || x>WORLD.size-CONFIG.runtime.worldBoundary || y<CONFIG.runtime.worldBoundary || y>WORLD.size-CONFIG.runtime.worldBoundary) continue;
+      let safe=true;
+      for(const other of islands){
+        if(other===isl) continue;
+        if(pointInsideExpandedIsland(x,y,other,clearance+cfg.ringOffset)){ safe=false; break; }
+      }
+      if(!safe) continue;
+      nodes.push({x,y,kind:'ring',islandIndex:item.islandIndex,ringIndex:i});
+    }
+  }
+  return nodes;
+}
+
+function addNavigationEdge(adjacency,i,j,nodes,ship){
+  if(i===j || adjacency[i].some(e=>e.j===j)) return false;
+  if(!segmentClearForShip(nodes[i],nodes[j],ship)) return false;
+  const w=Math.hypot(nodes[j].x-nodes[i].x,nodes[j].y-nodes[i].y);
+  adjacency[i].push({j,w});
+  adjacency[j].push({j:i,w});
+  return true;
+}
+
+function buildNavigationGraph(ship,nodes){
+  const cfg=CONFIG.ships.ai.navigation;
+  const adjacency=Array.from({length:nodes.length},()=>[]);
+  // Explicitly connect each island ring to its immediate neighbors. This is
+  // more reliable than depending on nearest-neighbor coincidence.
+  const groups=new Map();
+  for(let i=0;i<nodes.length;i++){
+    if(nodes[i].islandIndex<0) continue;
+    if(!groups.has(nodes[i].islandIndex)) groups.set(nodes[i].islandIndex,[]);
+    groups.get(nodes[i].islandIndex).push(i);
+  }
+  for(const ids of groups.values()){
+    ids.sort((a,b)=>nodes[a].ringIndex-nodes[b].ringIndex);
+    for(let k=0;k<ids.length;k++){
+      const a=ids[k], b=ids[(k+1)%ids.length];
+      addNavigationEdge(adjacency,a,b,nodes,ship);
+    }
+  }
+
+  // Connect route endpoints and each ring node to a small set of nearest
+  // visible nodes. The graph stays small and avoids the previous O(N^2)
+  // all-island visibility workload.
+  const neighborCount=Math.max(4,cfg.nearestNeighborCount);
+  for(let i=0;i<nodes.length;i++){
+    const candidates=[];
+    for(let j=0;j<nodes.length;j++){
+      if(i===j) continue;
+      const dx=nodes[j].x-nodes[i].x, dy=nodes[j].y-nodes[i].y;
+      candidates.push({j,d2:dx*dx+dy*dy});
+    }
+    candidates.sort((a,b)=>a.d2-b.d2);
+    let added=0;
+    for(const c of candidates){
+      if(added>=neighborCount) break;
+      if(addNavigationEdge(adjacency,i,c.j,nodes,ship)) added++;
+    }
+  }
+  return adjacency;
+}
+
+function shortestNavigationPath(nodes,adjacency,startIndex,goalIndex){
+  const n=nodes.length;
+  const distArr=new Float64Array(n); distArr.fill(Infinity);
+  const prev=new Int32Array(n); prev.fill(-1);
+  const open=new Set([startIndex]);
+  distArr[startIndex]=0;
+  while(open.size){
+    let u=-1, best=Infinity;
+    for(const idx of open){ if(distArr[idx]<best){best=distArr[idx];u=idx;} }
+    if(u<0) break;
+    open.delete(u);
+    if(u===goalIndex) break;
+    for(const edge of adjacency[u]){
+      const alt=distArr[u]+edge.w;
+      if(alt<distArr[edge.j]){ distArr[edge.j]=alt; prev[edge.j]=u; open.add(edge.j); }
+    }
+  }
+  if(!Number.isFinite(distArr[goalIndex])) return null;
+  const path=[];
+  let cur=goalIndex;
+  while(cur>=0){ path.push(nodes[cur]); if(cur===startIndex) break; cur=prev[cur]; }
+  if(cur!==startIndex) return null;
+  path.reverse();
+  return path;
+}
+
+function simplifyNavigationPath(path,ship){
+  if(!path || path.length<=2) return path || null;
+  const out=[path[0]];
+  let anchor=0;
+  for(let i=2;i<path.length;i++){
+    if(!segmentClearForShip(path[anchor],path[i],ship)){
+      out.push(path[i-1]);
+      anchor=i-1;
+    }
+  }
+  out.push(path[path.length-1]);
+  return out;
+}
+
+function chooseEmergencyNavigationTarget(ship,target){
+  const clearance=navigationClearance(ship)+60;
+  const blockers=[];
+  for(const isl of islands){
+    if(segmentBlockedByIsland({x:ship.x,y:ship.y},target,isl,navigationClearance(ship))){
+      blockers.push({isl,d:dist(ship.x,ship.y,isl.x,isl.y)});
+    }
+  }
+  blockers.sort((a,b)=>a.d-b.d);
+  const blocker=blockers[0];
+  if(!blocker) return null;
+  const dx=target.x-ship.x, dy=target.y-ship.y;
+  const base=Math.atan2(dy,dx);
+  const choices=[base+Math.PI/2,base-Math.PI/2,base+Math.PI*0.75,base-Math.PI*0.75];
+  let best=null, bestScore=Infinity;
+  for(const theta of choices){
+    const r=radiusAt(blocker.isl,theta)+clearance;
+    const p={x:blocker.isl.x+Math.cos(theta)*r,y:blocker.isl.y+Math.sin(theta)*r};
+    if(!segmentClearForShip({x:ship.x,y:ship.y},p,ship)) continue;
+    const score=dist(ship.x,ship.y,p.x,p.y)+dist(p.x,p.y,target.x,target.y);
+    if(score<bestScore){bestScore=score;best=p;}
+  }
+  return best;
+}
+
+function planIslandAwareRoute(ship,start,target){
+  const safeTarget=sanitizeNavigationTarget(ship,target);
+  if(segmentClearForShip(start,safeTarget,ship)) return [{x:safeTarget.x,y:safeTarget.y}];
+  const relevant=findRelevantNavigationIslands(start,safeTarget,ship);
+  const nodes=buildNavigationNodes(ship,start,safeTarget,relevant);
+  const adjacency=buildNavigationGraph(ship,nodes);
+  const path=shortestNavigationPath(nodes,adjacency,0,1);
+  if(!path) return null;
+  const simplified=simplifyNavigationPath(path,ship);
+  return (simplified||[]).slice(1).map(p=>({x:p.x,y:p.y}));
+}
+
+
+function clearShipNavigation(ship){
+  ship.navRoute=null;
+  ship.navIndex=0;
+  ship.navTarget=null;
+  ship.navSourceTarget=null;
+  ship.navReplanCooldown=0;
+  ship.navValidationTimer=0;
+}
+
+function steerTowardNavigated(ship,target,dt,throttleScale){
+  const cfg=CONFIG.ships.ai.navigation;
+  if(!cfg || cfg.enabled===false){ ship.steerToward(target.x,target.y,dt,throttleScale); return; }
+  ship.navReplanCooldown=Math.max(0,(ship.navReplanCooldown||0)-dt);
+  ship.navValidationTimer=Math.max(0,(ship.navValidationTimer||0)-dt);
+
+  let safeTarget=ship.navTarget;
+  const targetChanged=!ship.navSourceTarget ||
+    Math.abs(ship.navSourceTarget.x-target.x)>1 ||
+    Math.abs(ship.navSourceTarget.y-target.y)>1;
+  if(targetChanged){
+    safeTarget=sanitizeNavigationTarget(ship,target);
+    ship.navSourceTarget={x:target.x,y:target.y};
+    ship.navTarget={x:safeTarget.x,y:safeTarget.y};
+    ship.navRoute=null;
+    ship.navIndex=0;
+    ship.navValidationTimer=0;
+  }
+
+  if(!safeTarget) safeTarget=sanitizeNavigationTarget(ship,target);
+
+  if(!ship.navRoute || ship.navIndex>=ship.navRoute.length){
+    ship.navRoute=planIslandAwareRoute(ship,{x:ship.x,y:ship.y},safeTarget);
+    ship.navIndex=0;
+    if(!ship.navRoute || !ship.navRoute.length){
+      const emergency=chooseEmergencyNavigationTarget(ship,safeTarget);
+      if(emergency){
+        ship.steerToward(emergency.x,emergency.y,dt,throttleScale);
+      }else{
+        // No safe route candidate exists right now. Turn away from the
+        // nearest blocking coastline rather than driving directly into it.
+        let nearest=null, nd=Infinity;
+        for(const isl of islands){
+          const dd=dist(ship.x,ship.y,isl.x,isl.y);
+          if(dd<nd){nd=dd;nearest=isl;}
+        }
+        if(nearest){
+          const away=Math.atan2(ship.y-nearest.y,ship.x-nearest.x);
+          ship.steerToward(ship.x+Math.cos(away)*120,ship.y+Math.sin(away)*120,dt,Math.min(throttleScale,0.35));
+        }else{
+          ship.steerToward(safeTarget.x,safeTarget.y,dt,throttleScale);
+        }
+      }
+      return;
+    }
+    ship.navValidationTimer=cfg.validationIntervalSeconds;
+  }
+
+  let next=ship.navRoute[ship.navIndex];
+  if(dist(ship.x,ship.y,next.x,next.y)<=cfg.arrivalDistance){
+    ship.navIndex++;
+    if(ship.navIndex>=ship.navRoute.length){
+      ship.steerToward(safeTarget.x,safeTarget.y,dt,throttleScale);
+      return;
+    }
+    next=ship.navRoute[ship.navIndex];
+  }
+
+  if(ship.navValidationTimer<=0){
+    ship.navValidationTimer=cfg.validationIntervalSeconds;
+    if(!segmentClearForShip({x:ship.x,y:ship.y},next,ship)){
+      ship.navRoute=null;
+      ship.navIndex=0;
+      if(ship.navReplanCooldown<=0) ship.navReplanCooldown=cfg.replanCooldownSeconds;
+      const emergency=chooseEmergencyNavigationTarget(ship,safeTarget);
+      if(emergency) ship.steerToward(emergency.x,emergency.y,dt,Math.min(throttleScale,0.6));
+      else ship.steerToward(next.x,next.y,dt,Math.min(throttleScale,0.3));
+      return;
+    }
+  }
+
+  ship.steerToward(next.x,next.y,dt,throttleScale);
+}
+
+function findClearSpawn(cx,cy,minDistFromIslands){
+  let x=cx,y=cy, tries=0;
+  while(tries<CONFIG.spawning.findClearSpawnMaxAttempts){
+    let ok=true;
+    for(const isl of islands){ if(dist(x,y,isl.x,isl.y) < isl.radius+minDistFromIslands){ ok=false; break; } }
+    if(ok) return {x,y};
+    x = cx + randRange(rng,CONFIG.spawning.findClearSpawnJitterMin,CONFIG.spawning.findClearSpawnJitterMax); y = cy + randRange(rng,CONFIG.spawning.findClearSpawnJitterMin,CONFIG.spawning.findClearSpawnJitterMax);
+    x = clamp(x, CONFIG.spawning.findClearSpawnBoundary, WORLD.size-CONFIG.spawning.findClearSpawnBoundary); y = clamp(y,CONFIG.spawning.findClearSpawnBoundary,WORLD.size-CONFIG.spawning.findClearSpawnBoundary);
+    tries++;
+  }
+  return {x:cx,y:cy};
+}
+
+// --- Treasure map logic -------------------------------------------------
+// Buries the mark close to the coastline (rFrac near 1) so it's always
+// reachable by ship without needing an on-foot mode — the player just has
+// to hug the right stretch of beach.
+function maybeGrantTreasureMap(){
+  if(treasureHunt) return; // one hunt at a time
+  if(rng() > TREASURE_MAP_CHANCE) return;
+  const isl = choice(rng, islands);
+  const angle = randRange(rng, 0, TAU);
+  const rFrac = randRange(rng,CONFIG.treasure.shoreRadiusMin,CONFIG.treasure.shoreRadiusMax);
+  const localR = radiusAt(isl, angle) * rFrac;
+  treasureHunt = {
+    island: isl, angle, rFrac,
+    markX: isl.x + Math.cos(angle)*localR,
+    markY: isl.y + Math.sin(angle)*localR,
+    reward: Math.round(randRange(rng,CONFIG.treasure.rewardMin,CONFIG.treasure.rewardMax)),
+    pulseT: 0, sparkleTimer: 0
+  };
+  Audio2.mapFound();
+  showToast("A Treasure Map! X marks Queen Victoria's stolen gold...");
+  showTreasureMapReveal();
+}
+function digUpTreasure(){
+  if(!treasureHunt) return;
+  const { markX:x, markY:y, reward } = treasureHunt;
+  awardGold(reward, x, y, "Queen Victoria's stolen treasure");
+  Audio2.treasure();
+  for(let i=0;i<CONFIG.treasure.burstParticleCount;i++){
+    const a = randRange(rng,0,TAU), sp = randRange(rng,CONFIG.treasure.burstSpeedMin,CONFIG.treasure.burstSpeedMax);
+    addParticle({
+      x,y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, z:0, vz:randRange(rng,CONFIG.treasure.burstVerticalSpeedMin,CONFIG.treasure.burstVerticalSpeedMax), gravityZ:260,
+      life:randRange(rng,0.6,1.15), r:randRange(rng,2,4.2), grow:-1, drag:0.92,
+      color: choice(rng, ['#f4d876','#d4a72c','#fff3c4']), kind:'treasureBurst'
+    });
+  }
+  showToast("Queen Victoria's stolen treasure, unearthed at last!");
+  treasureHunt = null;
+  document.getElementById('treasurePanel').classList.add('hidden');
+}
+function updateTreasureHunt(dt){
+  if(!treasureHunt) return;
+  treasureHunt.pulseT += dt;
+  treasureHunt.sparkleTimer -= dt;
+  if(treasureHunt.sparkleTimer<=0){
+    treasureHunt.sparkleTimer = randRange(rng,CONFIG.treasure.sparkleIntervalMin,CONFIG.treasure.sparkleIntervalMax);
+    const a = randRange(rng,0,TAU), sp = randRange(rng,CONFIG.treasure.sparkleSpeedMin,CONFIG.treasure.sparkleSpeedMax);
+    addParticle({
+      x:treasureHunt.markX, y:treasureHunt.markY, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp,
+      z:0, vz:randRange(rng,CONFIG.treasure.sparkleVerticalSpeedMin,CONFIG.treasure.sparkleVerticalSpeedMax), gravityZ:60, life:randRange(rng,CONFIG.treasure.sparkleLifeMin,CONFIG.treasure.sparkleLifeMax), r:randRange(rng,1,2.4),
+      grow:0, drag:0.96, color:'rgba(244,216,118,0.9)', kind:'treasureSparkle'
+    });
+  }
+}
+function showTreasureMapReveal(){
+  const el = document.getElementById('mapReveal');
+  el.classList.remove('hidden','showing');
+  void el.offsetWidth; // restart the CSS animation if it's already been shown once
+  el.classList.add('showing');
+  drawMapRevealCanvas();
+  clearTimeout(mapRevealTimer);
+  mapRevealTimer = setTimeout(()=>{ el.classList.add('hidden'); el.classList.remove('showing'); }, CONFIG.treasure.revealDurationSeconds*1000);
+}
+function drawMapRevealCanvas(){
+  if(!treasureHunt) return;
+  const c = document.getElementById('mapRevealCanvas');
+  const g = c.getContext('2d');
+  const w2=c.width, h2=c.height;
+  g.clearRect(0,0,w2,h2);
+  g.fillStyle = '#e4d19b';
+  g.fillRect(0,0,w2,h2);
+  // mottled parchment texture
+  g.save();
+  g.globalAlpha = 0.10;
+  for(let i=0;i<55;i++){
+    g.fillStyle = i%2===0 ? '#5a3a15' : '#8a6a35';
+    g.beginPath();
+    g.arc(randRange(rng,0,w2), randRange(rng,0,h2), randRange(rng,3,14), 0, TAU);
+    g.fill();
+  }
+  g.restore();
+
+  const isl = treasureHunt.island;
+  const cx = w2/2, cy = h2/2+8;
+  const fitScale = (Math.min(w2,h2)*0.32) / isl.radius;
+  g.save();
+  g.translate(cx,cy);
+  // the actual island silhouette, drawn from its real coastline data
+  g.beginPath();
+  const N = isl.radii.length;
+  for(let i=0;i<=N;i++){
+    const theta = (i/N)*TAU;
+    const r = radiusAt(isl, theta)*fitScale;
+    const px = Math.cos(theta)*r, py = Math.sin(theta)*r;
+    if(i===0) g.moveTo(px,py); else g.lineTo(px,py);
+  }
+  g.closePath();
+  g.fillStyle = '#c9b06a';
+  g.fill();
+  g.strokeStyle = '#5a3a15'; g.lineWidth = 2; g.stroke();
+
+  const ex = Math.cos(treasureHunt.angle) * radiusAt(isl,treasureHunt.angle) * treasureHunt.rFrac * fitScale;
+  const ey = Math.sin(treasureHunt.angle) * radiusAt(isl,treasureHunt.angle) * treasureHunt.rFrac * fitScale;
+
+  // dotted trail from a corner to the spot
+  g.setLineDash([4,4]);
+  g.strokeStyle = 'rgba(122,31,31,0.7)'; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(-cx+16, -cy+16); g.lineTo(ex,ey); g.stroke();
+  g.setLineDash([]);
+
+  // X marks the spot
+  g.strokeStyle = '#7a1f1f'; g.lineWidth = 3; g.lineCap = 'round';
+  const s = 7;
+  g.beginPath();
+  g.moveTo(ex-s,ey-s); g.lineTo(ex+s,ey+s);
+  g.moveTo(ex+s,ey-s); g.lineTo(ex-s,ey+s);
+  g.stroke();
+  g.restore();
+
+  // compass rose
+  g.save();
+  g.translate(w2-24,24);
+  g.fillStyle = '#5a3a15';
+  g.beginPath(); g.moveTo(0,-13); g.lineTo(4,0); g.lineTo(0,13); g.lineTo(-4,0); g.closePath(); g.fill();
+  g.font = 'bold 9px serif'; g.textAlign = 'center';
+  g.fillText('N', 0, -17);
+  g.restore();
+}
+
+// ---------------------------------------------------------------------
+// Wind
+// ---------------------------------------------------------------------
+const wind = { angle: randRange(rng,0,TAU), target: randRange(rng,0,TAU), timer: 0 };
+function updateWind(dt){
+  wind.timer -= dt;
+  if(wind.timer<=0){ wind.target = randRange(rng,0,TAU); wind.timer = randRange(rng,CONFIG.wind.directionChangeIntervalMin,CONFIG.wind.directionChangeIntervalMax); }
+  wind.angle += angDiff(wind.angle, wind.target) * dt * CONFIG.wind.directionTurnRateFactor;
+}
+function windBonus(heading){
+  // sailing with the wind is faster, against it is slower
+  const d = Math.cos(angDiff(heading, wind.angle + Math.PI)); // wind.angle is direction wind blows TOWARD
+  return 1 + d*CONFIG.ships.movement.windBonusFactor;
+}
+
+// ---------------------------------------------------------------------
+// Particles
+// ---------------------------------------------------------------------
+let particles = [];
+function addParticle(p){ particles.push(p); }
+function updateParticles(dt){
+  for(let i=particles.length-1;i>=0;i--){
+    const p = particles[i];
+    p.life -= dt;
+    p.x += (p.vx||0)*dt; p.y += (p.vy||0)*dt;
+    if(p.vx) p.vx *= (p.drag||CONFIG.particles.defaultDrag);
+    if(p.vy) p.vy *= (p.drag||CONFIG.particles.defaultDrag);
+    if(p.vz!==undefined){
+      p.z = (p.z||0) + p.vz*dt;
+      p.vz -= (p.gravityZ!=null?p.gravityZ:CONFIG.particles.defaultGravityZ)*dt;
+      if(p.z<0) p.z = 0;
+    }
+    if(p.grow) p.r += p.grow*dt;
+    if(p.spin) p.rot = (p.rot||0) + p.spin*dt;
+    if(p.life<=0) particles.splice(i,1);
+  }
+}
+
+let floatingGold = []; // pickups
+
+// ---------------------------------------------------------------------
+// Wildlife — whales and dolphins that wander the open water, surface
+// periodically, and fish schools that drift slowly through open water.
+// Purely ambient: wildlife does not initiate ship combat; fish schools are
+// kept separate from whale/dolphin combat interaction.
+// ---------------------------------------------------------------------
+class SeaCreature{
+  constructor(opts){
+    this.type = opts.type; // 'whale' | 'dolphin'
+    this.x = opts.x; this.y = opts.y;
+    this.heading = opts.heading!=null ? opts.heading : randRange(rng,0,TAU);
+    this.targetHeading = this.heading;
+    this.baseSpeed = opts.speed;
+    this.speed = opts.speed*0.6;
+    this.turnRate = opts.turnRate;
+    this.bodyLen = opts.bodyLen;
+    this.bodyWid = opts.bodyWid;
+    this.z = 0; this.vz = 0;
+    this.wanderTimer = randRange(rng,CONFIG.spawning.wildlife.initialWanderMin,CONFIG.spawning.wildlife.initialWanderMax);
+    this.rippleTimer = randRange(rng,CONFIG.spawning.wildlife.initialRippleMin,CONFIG.spawning.wildlife.initialRippleMax);
+    this.enraged = false;
+    this.ramCooldown = 0;
+    if(this.type==='whale'){
+      this.visibility = 0.1;
+      this.state = 'under';
+      this.stateTimer = randRange(rng,CONFIG.spawning.wildlife.whaleUnderInitialMin,CONFIG.spawning.wildlife.whaleUnderInitialMax);
+    } else {
+      this.visibility = 0.2;
+      this.state = 'under';
+      this.stateTimer = randRange(rng,CONFIG.spawning.wildlife.dolphinUnderInitialMin,CONFIG.spawning.wildlife.dolphinUnderInitialMax);
+      this.leaping = false; this.leapT = 0; this.nextLeap = randRange(rng,CONFIG.worldGeneration.textureRadiusMin,CONFIG.worldGeneration.textureRadiusMax);
+    }
+  }
+  blow(){
+    Audio2.blow();
+    for(let i=0;i<12;i++){
+      const a = randRange(rng,0,TAU);
+      const sp = randRange(rng,8,36);
+      addParticle({
+        x:this.x+Math.cos(this.heading)*this.bodyLen*0.32, y:this.y+Math.sin(this.heading)*this.bodyLen*0.32,
+        vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, z:2, vz:randRange(rng,150,230), gravityZ:320,
+        life:randRange(rng,0.7,1.15), r:randRange(rng,2,5), grow:6, drag:0.94,
+        color:'rgba(235,245,250,0.85)', kind:'mist'
+      });
+    }
+  }
+  emitRipple(){
+    addParticle({ x:this.x,y:this.y, vx:0,vy:0, life:1.1, r:this.bodyWid*0.5, grow:15, drag:1,
+      color:'rgba(255,255,255,0.16)', kind:'ripple' });
+  }
+  emitSplash(){
+    Audio2.splashSoft();
+    for(let i=0;i<7;i++){
+      const a = randRange(rng,0,TAU), sp = randRange(rng,20,70);
+      addParticle({ x:this.x,y:this.y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:randRange(rng,0.3,0.55),
+        r:randRange(rng,1.5,3.5), grow:-2, drag:0.9, color:'rgba(220,236,242,0.8)', kind:'spark' });
+    }
+  }
+  update(dt, player){
+    if(this.enraged){
+      this.visibility = 1;
+      this.ramCooldown = Math.max(0, this.ramCooldown-dt);
+      if(player && player.alive && player.state!=='sinking'){
+        this.targetHeading = Math.atan2(player.y-this.y, player.x-this.x);
+        this.speed = this.baseSpeed * (this.type==='whale' ? CONFIG.combat.wildlife.whaleEnragedSpeedMultiplier : CONFIG.combat.wildlife.dolphinEnragedSpeedMultiplier);
+      } else {
+        this.wanderTimer -= dt;
+        if(this.wanderTimer<=0){ this.targetHeading += randRange(rng,-1,1); this.wanderTimer=randRange(rng,CONFIG.spawning.wildlife.enragedWanderMin,CONFIG.spawning.wildlife.enragedWanderMax); }
+        this.speed = this.baseSpeed;
+      }
+    } else {
+      this.stateTimer -= dt;
+      if(this.type==='whale'){
+        if(this.state==='under'){
+          this.visibility = lerp(this.visibility,CONFIG.spawning.wildlife.whaleUnderVisibilityTarget,dt*CONFIG.spawning.wildlife.whaleUnderVisibilityLerpRate);
+          if(this.stateTimer<=0){ this.state='rising'; this.stateTimer=CONFIG.spawning.wildlife.whaleRisingDuration; }
+        } else if(this.state==='rising'){
+          this.visibility = lerp(this.visibility,CONFIG.spawning.wildlife.whaleSurfaceVisibilityTarget,dt*CONFIG.spawning.wildlife.whaleRisingVisibilityLerpRate);
+          if(this.stateTimer<=0){
+            this.state='surfaced'; this.stateTimer=randRange(rng,CONFIG.spawning.wildlife.whaleSurfaceMin,CONFIG.spawning.wildlife.whaleSurfaceMax);
+            this.blowQueued = rng()<CONFIG.spawning.wildlife.whaleBlowChance?2:1; this.nextBlow=0.15;
+          }
+        } else if(this.state==='surfaced'){
+          this.visibility = lerp(this.visibility,CONFIG.spawning.wildlife.whaleSurfaceVisibilityTarget,dt*CONFIG.spawning.wildlife.whaleSurfacedVisibilityLerpRate);
+          if(this.blowQueued>0){
+            this.nextBlow -= dt;
+            if(this.nextBlow<=0){ this.blow(); this.blowQueued--; this.nextBlow=randRange(rng,CONFIG.spawning.wildlife.whaleBlowIntervalMin,CONFIG.spawning.wildlife.whaleBlowIntervalMax); }
+          }
+          this.rippleTimer -= dt;
+          if(this.rippleTimer<=0){ this.emitRipple(); this.rippleTimer=randRange(rng,CONFIG.spawning.wildlife.whaleRippleIntervalMin,CONFIG.spawning.wildlife.whaleRippleIntervalMax); }
+          if(this.stateTimer<=0){ this.state='diving'; this.stateTimer=CONFIG.spawning.wildlife.whaleDiveDuration; }
+        } else if(this.state==='diving'){
+          this.visibility = lerp(this.visibility,0.08,dt*CONFIG.spawning.wildlife.whaleDivingVisibilityLerpRate);
+          if(this.stateTimer<=0){ this.state='under'; this.stateTimer=randRange(rng,CONFIG.spawning.wildlife.whaleDiveUnderMin,CONFIG.spawning.wildlife.whaleDiveUnderMax); this.emitSplash(); }
+        }
+        this.speed = this.baseSpeed * (this.state==='under' ? CONFIG.spawning.wildlife.whaleUnderSpeedFactor : CONFIG.spawning.wildlife.whaleNonUnderSpeedFactor);
+      } else {
+        if(this.state==='under'){
+          this.visibility = lerp(this.visibility,0.22,dt*CONFIG.spawning.wildlife.dolphinUnderVisibilityLerpRate);
+          this.speed = this.baseSpeed*CONFIG.spawning.wildlife.dolphinUnderSpeedFactor;
+          if(this.stateTimer<=0){ this.state='surfaced'; this.stateTimer=randRange(rng,CONFIG.spawning.wildlife.dolphinSurfaceMin,CONFIG.spawning.wildlife.dolphinSurfaceMax); this.nextLeap=randRange(rng,CONFIG.spawning.wildlife.dolphinNextLeapMin,CONFIG.spawning.wildlife.dolphinNextLeapMax); }
+        } else {
+          this.visibility = lerp(this.visibility,CONFIG.spawning.wildlife.dolphinSurfaceVisibilityTarget,dt*CONFIG.spawning.wildlife.dolphinSurfaceVisibilityLerpRate);
+          this.speed = this.baseSpeed * (this.leaping?CONFIG.spawning.wildlife.dolphinLeapSpeedFactor:CONFIG.spawning.wildlife.dolphinNormalSpeedFactor);
+          if(!this.leaping){
+            this.nextLeap -= dt;
+            if(this.nextLeap<=0){
+              if(rng()<CONFIG.spawning.wildlife.dolphinLeapChance){ this.leaping=true; this.leapT=0; this.emitSplash(); }
+              else this.nextLeap = randRange(rng,CONFIG.spawning.wildlife.dolphinRetryLeapMin,CONFIG.spawning.wildlife.dolphinRetryLeapMax);
+            }
+          }
+          if(this.leaping){
+            this.leapT += dt;
+            const dur=CONFIG.spawning.wildlife.dolphinLeapDuration;
+            this.z = Math.sin(clamp(this.leapT/dur,0,1)*Math.PI) * 22;
+            if(this.leapT>=dur){ this.leaping=false; this.z=0; this.emitSplash(); this.nextLeap=randRange(rng,CONFIG.spawning.wildlife.dolphinPostLeapMin,CONFIG.spawning.wildlife.dolphinPostLeapMax); }
+          }
+          if(this.stateTimer<=0){ this.state='under'; this.stateTimer=randRange(rng,CONFIG.spawning.wildlife.dolphinUnderReturnMin,CONFIG.spawning.wildlife.dolphinUnderReturnMax); }
+        }
+      }
+
+      this.wanderTimer -= dt;
+      if(this.wanderTimer<=0){ this.targetHeading += randRange(rng,CONFIG.spawning.wildlife.wanderAngleMin,CONFIG.spawning.wildlife.wanderAngleMax); this.wanderTimer=randRange(rng,CONFIG.spawning.wildlife.wildlifeWanderMin,CONFIG.spawning.wildlife.wildlifeWanderMax); }
+    }
+
+    const ic = islandCollision(this.x,this.y, this.bodyWid*0.8);
+    if(ic){ this.targetHeading = Math.atan2(ic.ny, ic.nx); }
+    const diff = angDiff(this.heading, this.targetHeading);
+    this.heading += clamp(diff, -this.turnRate*dt, this.turnRate*dt);
+
+    let nx = this.x + Math.cos(this.heading)*this.speed*dt;
+    let ny = this.y + Math.sin(this.heading)*this.speed*dt;
+    const ic2 = islandCollision(nx,ny, this.bodyWid*0.6);
+    if(ic2){ nx += ic2.nx*ic2.overlap; ny += ic2.ny*ic2.overlap; }
+    this.x = clamp(nx,CONFIG.runtime.worldBoundary,WORLD.size-CONFIG.runtime.worldBoundary);
+    this.y = clamp(ny,CONFIG.runtime.worldBoundary,WORLD.size-CONFIG.runtime.worldBoundary);
+
+    // ramming attack on the player while enraged
+    if(this.enraged && player && player.state==='active'){
+      const rr = this.bodyWid*CONFIG.combat.wildlife.ramHitRadiusFactor + player.hitRadius;
+      if(dist(this.x,this.y,player.x,player.y) < rr && this.ramCooldown<=0){
+        const dmg = this.type==='whale' ? randRange(rng,CONFIG.combat.wildlife.whaleRamDamageMin,CONFIG.combat.wildlife.whaleRamDamageMax) : randRange(rng,CONFIG.combat.wildlife.dolphinRamDamageMin,CONFIG.combat.wildlife.dolphinRamDamageMax);
+        player.damage(dmg, this);
+        this.ramCooldown = CONFIG.combat.wildlife.ramCooldownSeconds;
+        player.speed = (player.speed<0?-1:1) * Math.max(Math.abs(player.speed), 55);
+        Audio2.wildlifeHit();
+      }
+    }
+  }
+  draw(g,camera){
+    const sx = this.x-camera.x, sy = this.y-camera.y-(this.z||0);
+    if(sx<-100||sx>W+100||sy<-100||sy>H+100) return;
+    if(this.visibility<0.05) return;
+    g.save();
+    g.globalAlpha = clamp(this.visibility,0,1);
+    g.translate(sx,sy); g.rotate(this.heading);
+    const L=this.bodyLen, Wd=this.bodyWid;
+    if(this.type==='whale'){
+      g.fillStyle='#3b4652';
+      g.beginPath(); g.ellipse(0,0,L*0.5,Wd*0.5,0,0,TAU); g.fill();
+      g.fillStyle='rgba(255,255,255,0.15)';
+      g.beginPath(); g.ellipse(L*0.05,0,L*0.22,Wd*0.28,0,0,TAU); g.fill();
+      g.fillStyle='#2c353e';
+      g.beginPath();
+      g.moveTo(-L*0.02,-Wd*0.15); g.lineTo(L*0.06,-Wd*0.58); g.lineTo(L*0.14,-Wd*0.12);
+      g.closePath(); g.fill();
+      g.beginPath();
+      g.moveTo(-L*0.48,0); g.lineTo(-L*0.62,-Wd*0.34); g.lineTo(-L*0.55,0); g.lineTo(-L*0.62,Wd*0.34);
+      g.closePath(); g.fill();
+    } else {
+      // Body — an asymmetric tapered "torpedo" silhouette (narrow rounded
+      // beak, wide melon just behind it, tapering tailstock), built the
+      // same way island coastlines are: a ring of points smoothed by
+      // drawSmoothPolygon(). A plain ellipse here reads as a featureless
+      // capsule at this scale — the beak-step + taper is what actually
+      // reads as "dolphin" instead of "blob with a fin stuck on it".
+      g.fillStyle='#6f8896';
+      drawSmoothPolygon(g, [
+        {x:L*0.50,  y:0},           // nose tip
+        {x:L*0.40,  y:-Wd*0.22},    // beak
+        {x:L*0.26,  y:-Wd*0.42},    // beak-to-melon step
+        {x:L*0.04,  y:-Wd*0.50},    // melon (widest point)
+        {x:-L*0.18, y:-Wd*0.46},
+        {x:-L*0.36, y:-Wd*0.32},
+        {x:-L*0.48, y:-Wd*0.16},    // tailstock, narrowing
+        {x:-L*0.58, y:0},           // tail tip
+        {x:-L*0.48, y:Wd*0.16},
+        {x:-L*0.36, y:Wd*0.32},
+        {x:-L*0.18, y:Wd*0.46},
+        {x:L*0.04,  y:Wd*0.50},
+        {x:L*0.26,  y:Wd*0.42},
+        {x:L*0.40,  y:Wd*0.22},
+      ]);
+      g.fill();
+
+      // wet-skin sheen along the spine — a thin streak, not a big pale
+      // blob, so it reads as a highlight rather than a bulge
+      g.fillStyle='rgba(255,255,255,0.22)';
+      g.beginPath(); g.ellipse(L*0.02,-Wd*0.08,L*0.32,Wd*0.09,0,0,TAU); g.fill();
+
+      // dorsal fin — a curved sickle shape rather than a plain triangle
+      g.fillStyle='#3f5561';
+      g.beginPath();
+      g.moveTo(L*0.02,-Wd*0.14);
+      g.quadraticCurveTo(L*0.1,-Wd*0.62, L*0.19,-Wd*0.5);
+      g.quadraticCurveTo(L*0.14,-Wd*0.3, L*0.14,-Wd*0.12);
+      g.closePath(); g.fill();
+
+      // pectoral fins, one on each side, swept back
+      for(const side of [1,-1]){
+        g.beginPath();
+        g.moveTo(L*0.08, side*Wd*0.3);
+        g.lineTo(L*0.24, side*Wd*0.52);
+        g.lineTo(L*0.2,  side*Wd*0.22);
+        g.closePath(); g.fill();
+      }
+
+      // tail fluke — two swept lobes flaring out past the tail tip, with
+      // a center notch, same construction as the whale's fluke above
+      g.beginPath();
+      g.moveTo(-L*0.48,0); g.lineTo(-L*0.7,-Wd*0.55); g.lineTo(-L*0.6,0); g.lineTo(-L*0.7,Wd*0.55);
+      g.closePath(); g.fill();
+
+      // paired eyes on the melon
+      g.fillStyle='rgba(20,26,30,0.75)';
+      g.beginPath(); g.arc(L*0.24,-Wd*0.18,Wd*0.055,0,TAU); g.fill();
+      g.beginPath(); g.arc(L*0.24, Wd*0.18,Wd*0.055,0,TAU); g.fill();
+    }
+    if(this.enraged){
+      g.fillStyle='rgba(220,40,30,0.55)';
+      g.beginPath(); g.arc(L*0.32,-Wd*0.12,2.6,0,TAU); g.fill();
+      g.strokeStyle='rgba(220,40,30,0.4)'; g.lineWidth=1.4;
+      g.beginPath(); g.ellipse(0,0,L*0.56,Wd*0.62,0,0,TAU); g.stroke();
+    }
+    g.restore();
+  }
+}
+
+
+// ---------------------------------------------------------------------
+// Fish schools — ambient, non-combat wildlife that move slowly through
+// open water as coherent schools. They are deliberately kept separate
+// from the `wildlife` rage/cannon-hit array so future fishing mechanics can
+// interact with schools without accidentally making them enraged wildlife.
+// ---------------------------------------------------------------------
+const fishSchoolRng = makeRNG((CONFIG.runtime.worldSeed ^ 0x5F3759DF) >>> 0);
+
+class FishSchool {
+  constructor(opts){
+    this.type = 'fishSchool';
+    this.x = opts.x; this.y = opts.y;
+    this.heading = opts.heading != null ? opts.heading : randRange(fishSchoolRng,0,TAU);
+    this.targetHeading = this.heading;
+    this.speed = opts.speed;
+    this.turnRate = opts.turnRate;
+    this.radius = opts.radius;
+    this.fishCount = opts.fishCount;
+    this.animTime = randRange(fishSchoolRng,0,TAU);
+    this.wanderTimer = randRange(fishSchoolRng,CONFIG.spawning.wildlife.fishSchools.wanderMin,CONFIG.spawning.wildlife.fishSchools.wanderMax);
+    this.members = [];
+    const palette = ['#b7d4c4','#9fc5bf','#c7d8c6','#89b4b5'];
+    for(let i=0;i<this.fishCount;i++){
+      const a = randRange(fishSchoolRng,0,TAU);
+      const rr = Math.sqrt(fishSchoolRng()) * this.radius;
+      this.members.push({
+        baseX: Math.cos(a)*rr*1.12,
+        baseY: Math.sin(a)*rr*0.62,
+        phase: randRange(fishSchoolRng,0,TAU),
+        bodyLen: randRange(fishSchoolRng,CONFIG.spawning.wildlife.fishSchools.fishBodyLengthMin,CONFIG.spawning.wildlife.fishSchools.fishBodyLengthMax),
+        bodyWid: randRange(fishSchoolRng,CONFIG.spawning.wildlife.fishSchools.fishBodyWidthMin,CONFIG.spawning.wildlife.fishSchools.fishBodyWidthMax),
+        angleJitter: randRange(fishSchoolRng,-CONFIG.spawning.wildlife.fishSchools.memberAngleJitter,CONFIG.spawning.wildlife.fishSchools.memberAngleJitter),
+        tone: palette[Math.floor(fishSchoolRng()*palette.length)],
+      });
+    }
+  }
+  update(dt){
+    const cfg = CONFIG.spawning.wildlife.fishSchools;
+    this.animTime += dt;
+    this.wanderTimer -= dt;
+    if(this.wanderTimer<=0){
+      this.targetHeading += randRange(fishSchoolRng,cfg.wanderAngleMin,cfg.wanderAngleMax);
+      this.wanderTimer = randRange(fishSchoolRng,cfg.wanderMin,cfg.wanderMax);
+    }
+
+    // Fish schools stay in open water. Turn away from islands before they
+    // enter the coast and gently correct the heading after the move.
+    const ic = islandCollision(this.x,this.y,this.radius*0.72);
+    if(ic){
+      this.targetHeading = Math.atan2(ic.ny,ic.nx);
+    }
+    const diff = angDiff(this.heading,this.targetHeading);
+    this.heading += clamp(diff,-this.turnRate*dt,this.turnRate*dt);
+
+    let nx = this.x + Math.cos(this.heading)*this.speed*dt;
+    let ny = this.y + Math.sin(this.heading)*this.speed*dt;
+    const ic2 = islandCollision(nx,ny,this.radius*0.72);
+    if(ic2){
+      nx += ic2.nx*(ic2.overlap + 4);
+      ny += ic2.ny*(ic2.overlap + 4);
+      this.targetHeading = Math.atan2(ic2.ny,ic2.nx);
+      this.heading = lerp(this.heading,this.targetHeading,Math.min(1,dt*2.5));
+    }
+    this.x = clamp(nx,cfg.boundaryMargin,WORLD.size-cfg.boundaryMargin);
+    this.y = clamp(ny,cfg.boundaryMargin,WORLD.size-cfg.boundaryMargin);
+
+    // Keep the school from lingering against the world boundary.
+    if(this.x<=cfg.boundaryMargin || this.x>=WORLD.size-cfg.boundaryMargin){
+      this.targetHeading = Math.PI - this.heading;
+    }
+    if(this.y<=cfg.boundaryMargin || this.y>=WORLD.size-cfg.boundaryMargin){
+      this.targetHeading = -this.heading;
+    }
+  }
+  draw(g,camera){
+    const sx = this.x-camera.x, sy = this.y-camera.y;
+    const pad = this.radius+30;
+    if(sx < -pad || sx > W+pad || sy < -pad || sy > H+pad) return;
+    const cfg = CONFIG.spawning.wildlife.fishSchools;
+
+    g.save();
+    g.translate(sx,sy);
+    g.rotate(this.heading);
+    g.globalAlpha = cfg.bodyAlpha;
+
+    // A very soft school-density shimmer sits beneath the individual fish.
+    // It is subtle enough to leave the water readable while making the
+    // moving aggregation legible at normal camera scale.
+    g.fillStyle='rgba(183,220,219,0.045)';
+    g.beginPath(); g.ellipse(0,0,this.radius*1.05,this.radius*0.55,0,0,TAU); g.fill();
+
+    for(const m of this.members){
+      const drift = Math.sin(this.animTime*2.2 + m.phase);
+      const px = m.baseX + Math.cos(m.phase + this.animTime*0.6)*cfg.memberDrift*0.38;
+      const py = m.baseY + drift*cfg.memberDrift;
+      const a = m.angleJitter + Math.sin(this.animTime*1.7 + m.phase)*0.1;
+      const L = m.bodyLen, Wd = m.bodyWid;
+      g.save();
+      g.translate(px,py);
+      g.rotate(a);
+      g.fillStyle = m.tone;
+      g.beginPath();
+      g.moveTo(L*0.52,0);
+      g.quadraticCurveTo(L*0.15,-Wd*0.46,-L*0.16,-Wd*0.34);
+      g.quadraticCurveTo(-L*0.34,-Wd*0.18,-L*0.3,0);
+      g.quadraticCurveTo(-L*0.34,Wd*0.18,-L*0.16,Wd*0.34);
+      g.quadraticCurveTo(L*0.15,Wd*0.46,L*0.52,0);
+      g.fill();
+      g.beginPath();
+      g.moveTo(-L*0.23,0);
+      g.lineTo(-L*0.58,-Wd*0.58);
+      g.lineTo(-L*0.5,0);
+      g.lineTo(-L*0.58,Wd*0.58);
+      g.closePath();
+      g.fill();
+      g.fillStyle='rgba(234,248,241,0.62)';
+      g.beginPath(); g.arc(L*0.28,-Wd*0.08,Math.max(0.45,Wd*0.12),0,TAU); g.fill();
+      g.restore();
+    }
+    g.restore();
+  }
+}
+
+function findFishSchoolClearSpawn(cx,cy,minDistFromIslands){
+  const cfg = CONFIG.spawning.wildlife.fishSchools;
+  let x=cx,y=cy;
+  for(let tries=0;tries<CONFIG.spawning.findClearSpawnMaxAttempts;tries++){
+    let ok=true;
+    for(const isl of islands){
+      if(dist(x,y,isl.x,isl.y) < isl.radius+minDistFromIslands){ ok=false; break; }
+    }
+    if(ok) return {x,y};
+    x = cx + randRange(fishSchoolRng,cfg.spawnJitterMin,cfg.spawnJitterMax);
+    y = cy + randRange(fishSchoolRng,cfg.spawnJitterMin,cfg.spawnJitterMax);
+    x = clamp(x,cfg.boundaryMargin,WORLD.size-cfg.boundaryMargin);
+    y = clamp(y,cfg.boundaryMargin,WORLD.size-cfg.boundaryMargin);
+  }
+  return {x:cx,y:cy};
+}
+
+function spawnFishSchools(){
+  const schools = [];
+  const cfg = CONFIG.spawning.wildlife.fishSchools;
+  for(let i=0;i<cfg.schoolCount;i++){
+    let placed = false;
+    for(let attempt=0;attempt<CONFIG.spawning.findClearSpawnMaxAttempts && !placed;attempt++){
+      const cx = randRange(fishSchoolRng,cfg.schoolSpawnMargin,WORLD.size-cfg.schoolSpawnMargin);
+      const cy = randRange(fishSchoolRng,cfg.schoolSpawnMargin,WORLD.size-cfg.schoolSpawnMargin);
+      const spot = findFishSchoolClearSpawn(cx,cy,cfg.schoolSpawnClearance);
+      let tooClose = false;
+      for(const other of schools){
+        if(dist(spot.x,spot.y,other.x,other.y) < cfg.schoolSeparation){ tooClose = true; break; }
+      }
+      if(tooClose) continue;
+      schools.push(new FishSchool({
+        x:spot.x,
+        y:spot.y,
+        heading:randRange(fishSchoolRng,0,TAU),
+        speed:randRange(fishSchoolRng,cfg.fishSpeedMin,cfg.fishSpeedMax),
+        turnRate:cfg.turnRate,
+        radius:randRange(fishSchoolRng,cfg.schoolRadiusMin,cfg.schoolRadiusMax),
+        fishCount:Math.floor(randRange(fishSchoolRng,cfg.fishCountMin,cfg.fishCountMax+1)),
+      }));
+      placed = true;
+    }
+  }
+  return schools;
+}
+const fishSchools = spawnFishSchools();
+
+function spawnWildlife(){
+  const arr = [];
+  for(let i=0;i<CONFIG.spawning.wildlife.whaleCount;i++){
+    const spot = findClearSpawn(randRange(rng,CONFIG.spawning.wildlife.whaleSpawnMargin,WORLD.size-CONFIG.spawning.wildlife.whaleSpawnMargin), randRange(rng,CONFIG.spawning.wildlife.whaleSpawnMargin,WORLD.size-CONFIG.spawning.wildlife.whaleSpawnMargin), CONFIG.spawning.wildlife.whaleSpawnClearance);
+    arr.push(new SeaCreature({ type:'whale', x:spot.x, y:spot.y, speed:CONFIG.spawning.wildlife.whaleSpeed, turnRate:CONFIG.spawning.wildlife.whaleTurnRate, bodyLen:CONFIG.spawning.wildlife.whaleBodyLength, bodyWid:CONFIG.spawning.wildlife.whaleBodyWidth }));
+  }
+  for(let p=0;p<CONFIG.spawning.wildlife.dolphinPodCount;p++){
+    const spot = findClearSpawn(randRange(rng,CONFIG.spawning.wildlife.dolphinSpawnMargin,WORLD.size-CONFIG.spawning.wildlife.dolphinSpawnMargin), randRange(rng,CONFIG.spawning.wildlife.dolphinSpawnMargin,WORLD.size-CONFIG.spawning.wildlife.dolphinSpawnMargin), CONFIG.spawning.wildlife.dolphinSpawnClearance);
+    const podSize = Math.floor(randRange(rng,CONFIG.spawning.wildlife.dolphinPodSizeMin,CONFIG.spawning.wildlife.dolphinPodSizeMax));
+    const heading = randRange(rng,0,TAU);
+    for(let i=0;i<podSize;i++){
+      arr.push(new SeaCreature({
+        type:'dolphin', x:spot.x+randRange(rng,-CONFIG.spawning.wildlife.dolphinPodSpread,CONFIG.spawning.wildlife.dolphinPodSpread), y:spot.y+randRange(rng,-CONFIG.spawning.wildlife.dolphinPodSpread,CONFIG.spawning.wildlife.dolphinPodSpread),
+        heading, speed:CONFIG.spawning.wildlife.dolphinSpeed, turnRate:CONFIG.spawning.wildlife.dolphinTurnRate, bodyLen:CONFIG.spawning.wildlife.dolphinBodyLength, bodyWid:CONFIG.spawning.wildlife.dolphinBodyWidth
+      }));
+    }
+  }
+  return arr;
+}
+const wildlife = spawnWildlife();
+let wildlifeEnraged = false;
+function triggerWildlifeRage(){
+  if(!wildlifeEnraged){
+    wildlifeEnraged = true;
+    showToast("You've enraged the creatures of the deep! They won't stop coming for you...");
+  }
+  for(const c of wildlife) c.enraged = true;
+}
+function updateWildlife(dt){ for(const c of wildlife) c.update(dt, player); for(const school of fishSchools) school.update(dt); }
+function drawWildlife(g){ for(const school of fishSchools) school.draw(g,camera); for(const c of wildlife) c.draw(g,camera); }
+
+function updateVillages(dt){
+  for(const isl of islands){
+    if(!isl.village) continue;
+    const v = isl.village;
+    if(v.alerted){
+      v.alertTimer -= dt;
+      if(v.alertTimer<=0){ v.alerted = false; }
+    }
+    v.emberTimer -= dt;
+    if(v.emberTimer<=0){
+      v.emberTimer = randRange(rng,CONFIG.worldGeneration.villageEmberIntervalMin,CONFIG.worldGeneration.villageEmberIntervalMax);
+      const cx = isl.x+v.campfire.dx, cy = isl.y+v.campfire.dy;
+      addParticle({
+        x: cx+randRange(rng,-3,3), y: cy+randRange(rng,-3,3), vx:randRange(rng,-3,3), vy:randRange(rng,-3,3),
+        z:2, vz:randRange(rng,22,40), gravityZ:-14, life:randRange(rng,0.5,0.9),
+        r:randRange(rng,1,2), grow:-0.4, drag:0.96,
+        color: choice(rng, ['#ffb347','#ff8c3c','#ffd76a']), kind:'ember'
+      });
+    }
+    for(const h of isl.village.huts){
+      if(h.smokes){
+        h.smokeTimer -= dt;
+        if(h.smokeTimer<=0){
+          h.smokeTimer = randRange(rng,CONFIG.worldGeneration.villageSmokeIntervalMin,CONFIG.worldGeneration.villageSmokeIntervalMax);
+          addParticle({
+            // Smoke now starts at the rear/top of the conical hut rather
+            // than halfway through the old rectangular wall.
+            x: isl.x+h.dx, y: isl.y+h.dy-16*h.s, vx:randRange(rng,-4,4), vy:randRange(rng,-4,4),
+            z:6, vz:randRange(rng,16,26), gravityZ:-8, life:randRange(rng,1.6,2.4),
+            r:randRange(rng,2,4), grow:5, drag:0.98, color:'rgba(210,205,195,0.4)', kind:'smoke'
+          });
+        }
+      }
+      if(v.alerted && player && gameState==='playing' && player.state==='active'){
+        h.archerCooldown -= dt;
+        const hx = isl.x+h.dx, hy = isl.y+h.dy;
+        const rangeToPlayer = dist(hx,hy,player.x,player.y);
+        if(h.archerCooldown<=0 && rangeToPlayer < ARROW_RANGE){
+          // aim using the player's current position AND heading/speed, so a
+          // moving target isn't shot at where it *was* — imperfect partial
+          // lead keeps the archers looking sharp without being unbeatable.
+          const travelTime = rangeToPlayer/ARROW_SPEED;
+          const leadTime = clamp(travelTime,0,CONFIG.combat.arrowLeadMaxSeconds) * CONFIG.combat.arrowLeadFactor;
+          const tx = player.x + player.velX()*leadTime;
+          const ty = player.y + player.velY()*leadTime;
+          fireArrow(hx,hy, tx,ty);
+          h.archerCooldown = randRange(rng,CONFIG.combat.arrowCooldownMin,CONFIG.combat.arrowCooldownMax);
+        }
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------
+// Cannonballs
+// ---------------------------------------------------------------------
+let cannonballs = [];
+function fireCannonball(owner, x,y, vx,vy, dmg){
+  cannonballs.push({ x,y,vx,vy, dmg, owner, life: CONFIG.combat.cannonballLifeSeconds, r: CONFIG.combat.cannonballRadius, trail:[] });
+}
+function updateCannonballs(dt){
+  for(let i=cannonballs.length-1;i>=0;i--){
+    const cb = cannonballs[i];
+    cb.trail.push({x:cb.x,y:cb.y}); if(cb.trail.length>CONFIG.combat.cannonballTrailLength) cb.trail.shift();
+    cb.x += cb.vx*dt; cb.y += cb.vy*dt;
+    cb.life -= dt;
+    let hit=false;
+    // island collision
+    const ic = islandCollision(cb.x,cb.y, CONFIG.combat.cannonballIslandCollisionRadius);
+    if(ic){
+      hit=true; splashAt(cb.x,cb.y,true);
+      if(cb.owner===player) tryVillageAlert(cb.x,cb.y);
+    }
+    // wildlife collision
+    if(!hit){
+      for(const c of wildlife){
+        if(dist(cb.x,cb.y,c.x,c.y) < c.bodyWid*CONFIG.combat.cannonballWildlifeCollisionRadiusFactor+cb.r){
+          hit = true;
+          splashAt(cb.x,cb.y,false);
+          if(cb.owner===player) triggerWildlifeRage();
+          break;
+        }
+      }
+    }
+    // ship collision
+    if(!hit){
+      for(const s of allShips()){
+        if(s===cb.owner || s.state==='sinking' || s.state==='removed') continue;
+        if(dist(cb.x,cb.y,s.x,s.y) < s.hitRadius){
+          s.damage(cb.dmg, cb.owner);
+          hit = true;
+          splashAt(cb.x,cb.y,false, s);
+          break;
+        }
+      }
+    }
+    if(hit || cb.life<=0 || cb.x<0||cb.y<0||cb.x>WORLD.size||cb.y>WORLD.size){
+      if(!hit) splashAt(cb.x,cb.y,true);
+      cannonballs.splice(i,1);
+    }
+  }
+}
+function splashAt(x,y,isWater,shipHit){
+  if(isWater){ Audio2.splash(); }
+  else { Audio2.hit(); }
+  const n = isWater? CONFIG.combat.waterSplashParticleCount:CONFIG.combat.hitSplashParticleCount;
+  for(let i=0;i<n;i++){
+    const a = randRange(rng,0,TAU);
+    const sp = randRange(rng,40,140);
+    addParticle({ x,y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:randRange(rng,0.3,0.7),
+      r: randRange(rng,2,5), grow:-3, drag:0.9, color: isWater? 'rgba(210,230,240,0.85)':'rgba(90,60,40,0.9)', kind:'spark' });
+  }
+}
+
+// ---------------------------------------------------------------------
+// Village defenders — angry villagers fire arrows at the player once
+// their village has been fired upon. A nuisance, not a real threat.
+// ---------------------------------------------------------------------
+let arrows = [];
+const ARROW_RANGE = CONFIG.combat.arrowRange; // deliberately shorter than any ship's cannon range
+const ARROW_SPEED = CONFIG.combat.arrowSpeed;
+function fireArrow(fromX,fromY,toX,toY){
+  const ang = Math.atan2(toY-fromY, toX-fromX) + randRange(rng,-CONFIG.combat.arrowAimSpreadRadians,CONFIG.combat.arrowAimSpreadRadians);
+  arrows.push({
+    x:fromX, y:fromY, vx:Math.cos(ang)*ARROW_SPEED, vy:Math.sin(ang)*ARROW_SPEED,
+    life:(ARROW_RANGE/ARROW_SPEED)+CONFIG.combat.arrowLifetimePaddingSeconds, angle:ang, trail:[]
+  });
+  addParticle({ x:fromX,y:fromY, vx:randRange(rng,-10,10), vy:randRange(rng,-10,10),
+    life:0.22, r:2, grow:-3, drag:0.9, color:'rgba(230,220,200,0.5)', kind:'spark' });
+}
+function updateArrows(dt){
+  for(let i=arrows.length-1;i>=0;i--){
+    const a = arrows[i];
+    a.trail.push({x:a.x,y:a.y}); if(a.trail.length>CONFIG.combat.arrowTrailLength) a.trail.shift();
+    a.x += a.vx*dt; a.y += a.vy*dt; a.life -= dt;
+    let hit=false;
+    if(player && player.state==='active' && dist(a.x,a.y,player.x,player.y) < player.hitRadius){
+      player.damage(CONFIG.combat.arrowDamage, null); // arrows sting, but never seriously threaten the ship
+      hit = true;
+      addParticle({ x:a.x,y:a.y, vx:0,vy:0, life:0.3, r:2, grow:-2, drag:1, color:'rgba(255,255,255,0.6)', kind:'spark' });
+    }
+    if(hit || a.life<=0 || islandCollision(a.x,a.y,CONFIG.combat.arrowIslandCollisionRadius)) arrows.splice(i,1);
+  }
+}
+function drawArrows(g){
+  for(const a of arrows){
+    const sx=a.x-camera.x, sy=a.y-camera.y;
+    if(sx<-40||sx>W+40||sy<-40||sy>H+40) continue;
+    for(let i=0;i<a.trail.length;i++){
+      const tp = a.trail[i];
+      g.save();
+      g.globalAlpha = (i/a.trail.length)*0.35;
+      g.fillStyle='#3d2817';
+      g.beginPath(); g.arc(tp.x-camera.x, tp.y-camera.y, 1.4, 0, TAU); g.fill();
+      g.restore();
+    }
+    g.save(); g.translate(sx,sy); g.rotate(a.angle);
+    g.strokeStyle='#3d2817'; g.lineWidth=1.6;
+    g.beginPath(); g.moveTo(-9,0); g.lineTo(7,0); g.stroke();
+    g.fillStyle='#3d2817';
+    g.beginPath(); g.moveTo(7,0); g.lineTo(3,-2.2); g.lineTo(3,2.2); g.closePath(); g.fill();
+    g.strokeStyle='#c9c2b0'; g.lineWidth=1.4;
+    g.beginPath(); g.moveTo(-9,0); g.lineTo(-6,-2); g.moveTo(-9,0); g.lineTo(-6,2); g.stroke();
+    g.restore();
+  }
+}
+function alertVillage(village){
+  const was = village.alerted;
+  village.alerted = true; village.alertTimer = CONFIG.worldGeneration.villageAlertDuration;
+  if(!was) showToast('The villagers spot the attack and grab their bows!');
+}
+function tryVillageAlert(x,y){
+  for(const isl of islands){
+    if(!isl.village) continue;
+    if(dist(x,y,isl.x,isl.y) > isl.radius*CONFIG.worldGeneration.villageAlertIslandRadiusFactor) continue;
+    for(const h of isl.village.huts){
+      if(dist(x,y, isl.x+h.dx, isl.y+h.dy) < 70){ alertVillage(isl.village); return; }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------
+// Ship sinking visuals
+// ---------------------------------------------------------------------
+// These effects are deliberately rendering-only. They read the existing
+// Ship.sinking state/timer but do not modify position, health, collision,
+// AI, rewards, or the removal transition.
+const PIRATE_SINK_VISUAL = {
+  crackStart: 0.08,
+  splitStart: 0.18,
+  breakupEnd: 0.58,
+  submergedStart: 0.82,
+  debrisCount: 22,
+  debrisSpeedMin: 22,
+  debrisSpeedMax: 90
+};
+
+function drawPirateSinkingAnimation(g, sprite, drawW, drawH, sinkTimer, duration){
+  const p = 1-clamp(sinkTimer/(duration||2),0,1);
+  const easeOut = (t)=>1-Math.pow(1-clamp(t,0,1),3);
+  const easeIn = (t)=>Math.pow(clamp(t,0,1),2);
+  const common = CONFIG.ships.visual.common;
+
+  // Water shadow grows as the vessel sinks below the surface.
+  const subT = easeIn((p-PIRATE_SINK_VISUAL.submergedStart)/(1-PIRATE_SINK_VISUAL.submergedStart));
+  if(subT>0){
+    g.save();
+    g.globalAlpha = 0.16 + 0.18*subT;
+    g.fillStyle='rgba(8,44,62,0.82)';
+    g.beginPath();
+    g.ellipse(0, drawH*(0.18+0.12*subT), drawW*(0.37+0.17*subT), drawH*(0.19+0.10*subT), 0,0,TAU);
+    g.fill();
+    g.restore();
+  }
+
+  // Expanding water rings keep the effect grounded in the sea rather than
+  // making the ship simply fade away.
+  const ringPhase = clamp((p-0.12)/0.88,0,1);
+  if(ringPhase>0){
+    g.save();
+    g.lineCap='round';
+    for(let i=0;i<3;i++){
+      const phase = clamp(ringPhase*1.1 - i*0.2,0,1);
+      if(phase<=0) continue;
+      const r = drawW*(0.22 + phase*(0.26+i*0.08));
+      const a = 0.32*(1-phase)*0.75;
+      g.strokeStyle='rgba(168,220,235,'+a+')';
+      g.lineWidth=1.1 - i*0.16;
+      g.beginPath();
+      g.ellipse(0, drawH*(0.08+0.07*phase), r, r*0.38, 0, 0, TAU);
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  // Early phase: the intact pirate ship heels slightly and shows the first
+  // signs of structural failure, matching the supplied mock-up's read.
+  if(p < PIRATE_SINK_VISUAL.splitStart){
+    const t = easeOut(p/PIRATE_SINK_VISUAL.splitStart);
+    g.save();
+    g.rotate(-0.03 - 0.16*t);
+    g.translate(-drawW*0.02*t, drawH*0.03*t);
+    g.globalAlpha = 1-0.04*t;
+    g.drawImage(sprite, -drawW*0.5, -drawH*0.5, drawW, drawH);
+
+    if(p>PIRATE_SINK_VISUAL.crackStart){
+      const ct = easeOut((p-PIRATE_SINK_VISUAL.crackStart)/(PIRATE_SINK_VISUAL.splitStart-PIRATE_SINK_VISUAL.crackStart));
+      g.globalAlpha=0.75*ct;
+      g.strokeStyle='rgba(66,35,18,0.85)';
+      g.lineWidth=Math.max(1.1,drawW*0.012);
+      g.lineCap='round';
+      g.beginPath();
+      g.moveTo(-drawW*0.08,-drawH*0.30);
+      g.lineTo(-drawW*0.015,-drawH*0.06);
+      g.lineTo(-drawW*0.08,drawH*0.08);
+      g.lineTo(drawW*0.02,drawH*0.27);
+      g.moveTo(drawW*0.03,-drawH*0.25);
+      g.lineTo(drawW*0.12,-drawH*0.03);
+      g.lineTo(drawW*0.02,drawH*0.15);
+      g.stroke();
+    }
+    g.restore();
+    return;
+  }
+
+  // Break the exact player sprite into three clipped pieces. This preserves
+  // the reference artwork while allowing the hull to tear apart and fall.
+  const splitT = easeOut((p-PIRATE_SINK_VISUAL.splitStart)/(PIRATE_SINK_VISUAL.breakupEnd-PIRATE_SINK_VISUAL.splitStart));
+  const lateT = easeIn((p-PIRATE_SINK_VISUAL.breakupEnd)/(1-PIRATE_SINK_VISUAL.breakupEnd));
+
+  const drawFragment = (points, dx, dy, rot, alpha)=>{
+    g.save();
+    g.translate(dx,dy);
+    g.rotate(rot);
+    g.globalAlpha=alpha;
+    g.beginPath();
+    for(let i=0;i<points.length;i++){
+      const q=points[i];
+      const px=q[0]*drawW, py=q[1]*drawH;
+      if(i===0) g.moveTo(px,py); else g.lineTo(px,py);
+    }
+    g.closePath();
+    g.clip();
+    g.drawImage(sprite, -drawW*0.5, -drawH*0.5, drawW, drawH);
+    g.restore();
+  };
+
+  const stern=[[-0.50,-0.50],[-0.09,-0.50],[-0.06,-0.23],[-0.12,-0.02],[-0.04,0.16],[-0.10,0.50],[-0.50,0.50]];
+  const center=[[-0.12,-0.50],[0.11,-0.50],[0.07,-0.28],[0.14,-0.07],[0.05,0.12],[0.13,0.31],[0.06,0.50],[-0.12,0.50],[-0.07,0.28],[-0.15,0.05],[-0.08,-0.10],[-0.13,-0.30]];
+  const bow=[[0.08,-0.50],[0.50,-0.50],[0.50,0.50],[0.08,0.50],[0.13,0.31],[0.05,0.12],[0.14,-0.07],[0.07,-0.28]];
+
+  const sternDx = -drawW*(0.04 + 0.23*splitT + 0.08*lateT);
+  const sternDy = drawH*(0.02 + 0.10*splitT + 0.16*lateT);
+  const centerDx = drawW*(0.01 + 0.01*splitT);
+  const centerDy = drawH*(0.08 + 0.12*splitT + 0.20*lateT);
+  const bowDx = drawW*(0.05 + 0.24*splitT + 0.10*lateT);
+  const bowDy = drawH*(-0.01 + 0.09*splitT + 0.17*lateT);
+
+  const fade = 1-0.58*lateT;
+  drawFragment(stern, sternDx, sternDy, -0.07-0.48*splitT-0.10*lateT, fade);
+  drawFragment(center, centerDx, centerDy, 0.10+0.42*splitT+0.16*lateT, fade*0.96);
+  drawFragment(bow, bowDx, bowDy, 0.06+0.30*splitT+0.08*lateT, fade);
+
+  // Dark jagged rupture lines make the split read as broken timber rather
+  // than a clean three-way sprite slice.
+  const breakAlpha = 0.5 + 0.35*splitT;
+  g.save();
+  g.globalAlpha=breakAlpha*(1-0.35*lateT);
+  g.strokeStyle='rgba(55,31,17,0.9)';
+  g.lineWidth=Math.max(1.1,drawW*0.01);
+  g.lineCap='round';
+  g.beginPath();
+  g.moveTo(-drawW*0.08,-drawH*0.42);
+  g.lineTo(-drawW*0.01,-drawH*0.21);
+  g.lineTo(-drawW*0.09,-drawH*0.02);
+  g.lineTo(-drawW*0.02,drawH*0.18);
+  g.moveTo(drawW*0.09,-drawH*0.34);
+  g.lineTo(drawW*0.02,-drawH*0.10);
+  g.lineTo(drawW*0.10,drawH*0.12);
+  g.stroke();
+  g.restore();
+
+  // A few sail-colored scraps hover above the wreckage late in the sequence,
+  // echoing the supplied mock-up without requiring a new sprite sheet.
+  if(p>0.48){
+    const clothT=clamp((p-0.48)/0.52,0,1);
+    g.save();
+    g.globalAlpha=0.7*(1-clothT*0.75);
+    g.fillStyle='#e6dfc5';
+    for(let i=0;i<2;i++){
+      const x = (-0.04 + i*0.11 + Math.sin((p+i)*8)*0.02)*drawW;
+      const y = (-0.26 + i*0.16 - clothT*0.10)*drawH;
+      const s = drawW*(0.045-0.01*clothT);
+      g.beginPath();
+      g.moveTo(x-s,y-s*0.8); g.lineTo(x+s,y); g.lineTo(x-s*0.5,y+s); g.closePath();
+      g.fill();
+    }
+    g.restore();
+  }
+}
+
+function spawnPirateSinkingDebris(ship){
+  if(ship.sinkEffectSpawned) return;
+  ship.sinkEffectSpawned = true;
+  const count=PIRATE_SINK_VISUAL.debrisCount;
+  for(let i=0;i<count;i++){
+    const a=randRange(rng,0,TAU);
+    const radius=randRange(rng,4,drawShipVisualRadius(ship));
+    const speed=randRange(rng,PIRATE_SINK_VISUAL.debrisSpeedMin,PIRATE_SINK_VISUAL.debrisSpeedMax);
+    const spin=randRange(rng,-7,7);
+    const wood=i<Math.floor(count*0.8);
+    particles.push({
+      x: ship.x + Math.cos(a)*radius,
+      y: ship.y + Math.sin(a)*radius,
+      vx: Math.cos(a)*speed + ship.velX()*0.25,
+      vy: Math.sin(a)*speed + ship.velY()*0.25,
+      life: randRange(rng,0.55,1.45),
+      r: randRange(rng,1.4,3.8),
+      grow: -0.4,
+      drag: 0.96,
+      color: wood ? choice(rng,['#5b321c','#704021','#8b542f','#3f2719']) : choice(rng,['#ece6cf','#d8d0b6']),
+      kind:'sinkingDebris',
+      rot: randRange(rng,0,TAU),
+      spin,
+      w: randRange(rng,3,9),
+      h: randRange(rng,1.2,3.2)
+    });
+  }
+  // Small foam/bubble burst at the moment of the break-up.
+  for(let i=0;i<9;i++){
+    const a=randRange(rng,0,TAU), sp=randRange(rng,12,42);
+    particles.push({
+      x:ship.x+Math.cos(a)*randRange(rng,4,18), y:ship.y+Math.sin(a)*randRange(rng,4,18),
+      vx:Math.cos(a)*sp, vy:Math.sin(a)*sp,
+      life:randRange(rng,0.45,0.9), r:randRange(rng,2.2,4.4), grow:2.5, drag:0.95,
+      color:'rgba(224,246,250,0.65)', kind:'bubble'
+    });
+  }
+}
+
+function drawShipVisualRadius(ship){
+  const art=CONFIG.ships.visual[ship.type]||CONFIG.ships.visual.merchant;
+  return Math.max(10,(ship.hull.length*(art.scale||1))*0.18);
+}
+
+
+
+const MERCHANT_SINK_VISUAL = {
+  crackStart: 0.06,
+  splitStart: 0.16,
+  breakupEnd: 0.62,
+  submergedStart: 0.80,
+  debrisCount: 26,
+  debrisSpeedMin: 18,
+  debrisSpeedMax: 74
+};
+
+const WARSHIP_SINK_VISUAL = {
+  crackStart: 0.05,
+  splitStart: 0.14,
+  breakupEnd: 0.60,
+  submergedStart: 0.80,
+  debrisCount: 30,
+  debrisSpeedMin: 28,
+  debrisSpeedMax: 100
+};
+
+function drawSinkingWaterEffects(g, drawW, drawH, p, submergedStart){
+  const easeIn = (t)=>Math.pow(clamp(t,0,1),2);
+  const subT = easeIn((p-submergedStart)/(1-submergedStart));
+  if(subT>0){
+    g.save();
+    g.globalAlpha = 0.16 + 0.18*subT;
+    g.fillStyle='rgba(8,44,62,0.82)';
+    g.beginPath();
+    g.ellipse(0, drawH*(0.18+0.12*subT), drawW*(0.37+0.17*subT), drawH*(0.19+0.10*subT), 0,0,TAU);
+    g.fill();
+    g.restore();
+  }
+  const ringPhase = clamp((p-0.12)/0.88,0,1);
+  if(ringPhase>0){
+    g.save();
+    g.lineCap='round';
+    for(let i=0;i<3;i++){
+      const phase = clamp(ringPhase*1.1 - i*0.2,0,1);
+      if(phase<=0) continue;
+      const r = drawW*(0.22 + phase*(0.26+i*0.08));
+      const a = 0.32*(1-phase)*0.75;
+      g.strokeStyle='rgba(168,220,235,'+a+')';
+      g.lineWidth=1.1 - i*0.16;
+      g.beginPath();
+      g.ellipse(0, drawH*(0.08+0.07*phase), r, r*0.38, 0, 0, TAU);
+      g.stroke();
+    }
+    g.restore();
+  }
+}
+
+function drawSpriteFragment(g, sprite, drawW, drawH, points, dx, dy, rot, alpha){
+  g.save();
+  g.translate(dx,dy);
+  g.rotate(rot);
+  g.globalAlpha=alpha;
+  g.beginPath();
+  for(let i=0;i<points.length;i++){
+    const q=points[i];
+    const px=q[0]*drawW, py=q[1]*drawH;
+    if(i===0) g.moveTo(px,py); else g.lineTo(px,py);
+  }
+  g.closePath();
+  g.clip();
+  g.drawImage(sprite, -drawW*0.5, -drawH*0.5, drawW, drawH);
+  g.restore();
+}
+
+function drawBreakLines(g, drawW, drawH, splitT, lateT, positions){
+  const breakAlpha = 0.5 + 0.35*splitT;
+  g.save();
+  g.globalAlpha=breakAlpha*(1-0.35*lateT);
+  g.strokeStyle='rgba(55,31,17,0.9)';
+  g.lineWidth=Math.max(1.1,drawW*0.01);
+  g.lineCap='round';
+  for(const x of positions){
+    g.beginPath();
+    g.moveTo(drawW*x,-drawH*0.42);
+    g.lineTo(drawW*(x+0.035),-drawH*0.21);
+    g.lineTo(drawW*(x-0.01),-drawH*0.02);
+    g.lineTo(drawW*(x+0.045),drawH*0.18);
+    g.stroke();
+  }
+  g.restore();
+}
+
+function drawSinkingCloth(g, drawW, drawH, p, count, spread, yStart, rotateBias){
+  if(p<=0.42) return;
+  const clothT=clamp((p-0.42)/0.58,0,1);
+  g.save();
+  g.globalAlpha=0.72*(1-clothT*0.78);
+  g.fillStyle='#e6dfc5';
+  for(let i=0;i<count;i++){
+    const x = (-spread*0.5 + i*(spread/Math.max(1,count-1)) + Math.sin((p+i)*7.5)*0.025)*drawW;
+    const y = (yStart + i*0.10 - clothT*0.12)*drawH;
+    const w = drawW*(0.045 + 0.012*Math.sin(i*2.1));
+    const h = drawH*0.055;
+    g.save();
+    g.translate(x,y);
+    g.rotate((i-1)*0.14 + rotateBias*clothT);
+    g.beginPath();
+    g.moveTo(-w,-h*0.6); g.lineTo(w,0); g.lineTo(-w*0.35,h); g.closePath();
+    g.fill();
+    g.restore();
+  }
+  g.restore();
+}
+
+function drawMerchantSinkingAnimation(g, sprite, drawW, drawH, sinkTimer, duration){
+  const p = 1-clamp(sinkTimer/(duration||2),0,1);
+  const easeOut = (t)=>1-Math.pow(1-clamp(t,0,1),3);
+  const easeIn = (t)=>Math.pow(clamp(t,0,1),2);
+  drawSinkingWaterEffects(g,drawW,drawH,p,MERCHANT_SINK_VISUAL.submergedStart);
+
+  if(p < MERCHANT_SINK_VISUAL.splitStart){
+    const t=easeOut(p/MERCHANT_SINK_VISUAL.splitStart);
+    g.save();
+    g.rotate(0.03+0.15*t);
+    g.translate(-drawW*0.01*t,drawH*0.04*t);
+    g.globalAlpha=1-0.05*t;
+    g.drawImage(sprite,-drawW*0.5,-drawH*0.5,drawW,drawH);
+    if(p>MERCHANT_SINK_VISUAL.crackStart){
+      const ct=easeOut((p-MERCHANT_SINK_VISUAL.crackStart)/(MERCHANT_SINK_VISUAL.splitStart-MERCHANT_SINK_VISUAL.crackStart));
+      g.globalAlpha=0.78*ct;
+      g.strokeStyle='rgba(61,39,22,0.9)'; g.lineWidth=Math.max(1.1,drawW*0.011); g.lineCap='round';
+      g.beginPath();
+      g.moveTo(-drawW*0.18,-drawH*0.28); g.lineTo(-drawW*0.10,-drawH*0.04); g.lineTo(-drawW*0.18,drawH*0.20);
+      g.moveTo(drawW*0.08,-drawH*0.22); g.lineTo(drawW*0.01,drawH*0.02); g.lineTo(drawW*0.12,drawH*0.22); g.stroke();
+    }
+    g.restore();
+    return;
+  }
+
+  const splitT=easeOut((p-MERCHANT_SINK_VISUAL.splitStart)/(MERCHANT_SINK_VISUAL.breakupEnd-MERCHANT_SINK_VISUAL.splitStart));
+  const lateT=easeIn((p-MERCHANT_SINK_VISUAL.breakupEnd)/(1-MERCHANT_SINK_VISUAL.breakupEnd));
+  const stern=[[-0.50,-0.50],[-0.24,-0.50],[-0.20,-0.28],[-0.27,-0.02],[-0.19,0.20],[-0.24,0.50],[-0.50,0.50]];
+  const cargo=[[-0.25,-0.50],[0.02,-0.50],[0.04,-0.26],[-0.02,-0.02],[0.04,0.21],[-0.03,0.50],[-0.24,0.50],[-0.20,0.22],[-0.28,-0.02]];
+  const mid=[[-0.01,-0.50],[0.24,-0.50],[0.27,-0.22],[0.20,0.02],[0.28,0.26],[0.22,0.50],[-0.03,0.50],[0.04,0.24],[-0.02,0.01],[0.05,-0.24]];
+  const bow=[[0.22,-0.50],[0.50,-0.50],[0.50,0.50],[0.22,0.50],[0.28,0.25],[0.20,0.02],[0.27,-0.23]];
+  const d1x=-drawW*(0.06+0.22*splitT+0.08*lateT), d1y=drawH*(0.03+0.12*splitT+0.16*lateT);
+  const d2x=-drawW*(0.02+0.05*splitT), d2y=drawH*(0.10+0.16*splitT+0.19*lateT);
+  const d3x=drawW*(0.03+0.03*splitT+0.06*lateT), d3y=drawH*(0.03+0.12*splitT+0.18*lateT);
+  const d4x=drawW*(0.07+0.24*splitT+0.10*lateT), d4y=drawH*(-0.01+0.08*splitT+0.16*lateT);
+  const fade=1-0.62*lateT;
+  drawSpriteFragment(g,sprite,drawW,drawH,stern,d1x,d1y,-0.08-0.45*splitT-0.10*lateT,fade);
+  drawSpriteFragment(g,sprite,drawW,drawH,cargo,d2x,d2y,0.05+0.18*splitT+0.10*lateT,fade*0.96);
+  drawSpriteFragment(g,sprite,drawW,drawH,mid,d3x,d3y,0.10+0.38*splitT+0.14*lateT,fade*0.95);
+  drawSpriteFragment(g,sprite,drawW,drawH,bow,d4x,d4y,0.03+0.28*splitT+0.08*lateT,fade);
+  drawBreakLines(g,drawW,drawH,splitT,lateT,[-0.22,0.11,0.27]);
+  drawSinkingCloth(g,drawW,drawH,p,2,0.16,-0.30,0.24);
+}
+
+function drawWarshipSinkingAnimation(g, sprite, drawW, drawH, sinkTimer, duration){
+  const p = 1-clamp(sinkTimer/(duration||2),0,1);
+  const easeOut = (t)=>1-Math.pow(1-clamp(t,0,1),3);
+  const easeIn = (t)=>Math.pow(clamp(t,0,1),2);
+  drawSinkingWaterEffects(g,drawW,drawH,p,WARSHIP_SINK_VISUAL.submergedStart);
+
+  if(p < WARSHIP_SINK_VISUAL.splitStart){
+    const t=easeOut(p/WARSHIP_SINK_VISUAL.splitStart);
+    g.save();
+    g.rotate(-0.035-0.20*t);
+    g.translate(drawW*0.01*t,drawH*0.045*t);
+    g.globalAlpha=1-0.05*t;
+    g.drawImage(sprite,-drawW*0.5,-drawH*0.5,drawW,drawH);
+    if(p>WARSHIP_SINK_VISUAL.crackStart){
+      const ct=easeOut((p-WARSHIP_SINK_VISUAL.crackStart)/(WARSHIP_SINK_VISUAL.splitStart-WARSHIP_SINK_VISUAL.crackStart));
+      g.globalAlpha=0.85*ct;
+      g.strokeStyle='rgba(47,36,28,0.95)'; g.lineWidth=Math.max(1.2,drawW*0.012); g.lineCap='round';
+      g.beginPath();
+      g.moveTo(-drawW*0.18,-drawH*0.32); g.lineTo(-drawW*0.08,-drawH*0.10); g.lineTo(-drawW*0.18,drawH*0.18);
+      g.moveTo(drawW*0.03,-drawH*0.28); g.lineTo(drawW*0.12,-drawH*0.02); g.lineTo(drawW*0.04,drawH*0.24); g.stroke();
+    }
+    g.restore();
+    return;
+  }
+
+  const splitT=easeOut((p-WARSHIP_SINK_VISUAL.splitStart)/(WARSHIP_SINK_VISUAL.breakupEnd-WARSHIP_SINK_VISUAL.splitStart));
+  const lateT=easeIn((p-WARSHIP_SINK_VISUAL.breakupEnd)/(1-WARSHIP_SINK_VISUAL.breakupEnd));
+  const stern=[[-0.50,-0.50],[-0.28,-0.50],[-0.25,-0.24],[-0.29,0.02],[-0.22,0.26],[-0.27,0.50],[-0.50,0.50]];
+  const sternMid=[[-0.30,-0.50],[-0.05,-0.50],[-0.01,-0.24],[-0.08,0.02],[-0.02,0.27],[-0.07,0.50],[-0.30,0.50],[-0.24,0.25],[-0.31,0.01]];
+  const gunDeck=[[-0.06,-0.50],[0.18,-0.50],[0.22,-0.23],[0.16,0.02],[0.23,0.27],[0.18,0.50],[-0.06,0.50],[-0.01,0.26],[-0.08,0.01],[-0.01,-0.24]];
+  const bow=[[0.17,-0.50],[0.50,-0.50],[0.50,0.50],[0.17,0.50],[0.23,0.27],[0.16,0.02],[0.22,-0.23]];
+  const f1x=-drawW*(0.07+0.26*splitT+0.11*lateT), f1y=drawH*(0.02+0.12*splitT+0.18*lateT);
+  const f2x=-drawW*(0.02+0.09*splitT), f2y=drawH*(0.09+0.15*splitT+0.21*lateT);
+  const f3x=drawW*(0.03+0.05*splitT+0.08*lateT), f3y=drawH*(0.03+0.13*splitT+0.19*lateT);
+  const f4x=drawW*(0.08+0.27*splitT+0.12*lateT), f4y=drawH*(-0.01+0.09*splitT+0.17*lateT);
+  const fade=1-0.64*lateT;
+  drawSpriteFragment(g,sprite,drawW,drawH,stern,f1x,f1y,-0.11-0.52*splitT-0.12*lateT,fade);
+  drawSpriteFragment(g,sprite,drawW,drawH,sternMid,f2x,f2y,0.06+0.28*splitT+0.15*lateT,fade*0.96);
+  drawSpriteFragment(g,sprite,drawW,drawH,gunDeck,f3x,f3y,0.12+0.48*splitT+0.16*lateT,fade*0.94);
+  drawSpriteFragment(g,sprite,drawW,drawH,bow,f4x,f4y,0.05+0.32*splitT+0.10*lateT,fade);
+  drawBreakLines(g,drawW,drawH,splitT,lateT,[-0.27,-0.03,0.20]);
+  drawSinkingCloth(g,drawW,drawH,p,3,0.22,-0.34,0.28);
+
+  const mastT=easeOut(clamp((p-0.16)/0.45,0,1));
+  const mastAlpha=(1-0.35*lateT);
+  if(mastT>0){
+    g.save();
+    g.globalAlpha=0.78*mastAlpha;
+    g.strokeStyle='#3f2a1b'; g.lineCap='round';
+    g.lineWidth=Math.max(1.2,drawW*0.018);
+    const mastXs=[-0.18,0.0,0.17];
+    for(let i=0;i<mastXs.length;i++){
+      const mx=drawW*mastXs[i];
+      g.beginPath();
+      g.moveTo(mx,-drawH*0.48);
+      g.lineTo(mx + drawW*(0.10*(i-1))*mastT, drawH*(0.40+0.06*mastT));
+      g.stroke();
+    }
+    g.strokeStyle='rgba(227,220,197,0.68)'; g.lineWidth=Math.max(0.8,drawW*0.006);
+    g.beginPath();
+    g.moveTo(-drawW*0.24,-drawH*0.33); g.lineTo(drawW*0.19,drawH*0.26);
+    g.moveTo(-drawW*0.04,-drawH*0.42); g.lineTo(drawW*0.28,drawH*0.25); g.stroke();
+    g.restore();
+  }
+}
+
+function spawnMerchantOrWarshipSinkingDebris(ship){
+  if(ship.sinkEffectSpawned) return;
+  ship.sinkEffectSpawned=true;
+  const visual = ship.type==='warship' ? WARSHIP_SINK_VISUAL : MERCHANT_SINK_VISUAL;
+  const fishing = ship.type==='fishing';
+  const count=fishing ? 24 : visual.debrisCount;
+  const speedMin=fishing ? 20 : visual.debrisSpeedMin;
+  const speedMax=fishing ? 72 : visual.debrisSpeedMax;
+  for(let i=0;i<count;i++){
+    const a=randRange(rng,0,TAU);
+    const radius=randRange(rng,4,drawShipVisualRadius(ship));
+    const speed=randRange(rng,speedMin,speedMax);
+    const spin=randRange(rng,-7,7);
+    let debrisShape='wood';
+    if(fishing) debrisShape = i<Math.floor(count*0.25) ? 'barrel' : (i<Math.floor(count*0.48) ? 'crate' : 'wood');
+    if(ship.type==='merchant') debrisShape = i<Math.floor(count*0.33) ? 'crate' : (i<Math.floor(count*0.58) ? 'barrel' : 'wood');
+    if(ship.type==='warship') debrisShape = i<Math.floor(count*0.18) ? 'cannon' : (i<Math.floor(count*0.42) ? 'woodLarge' : 'wood');
+    const woodColor = ship.type==='warship'
+      ? choice(rng,['#3f2719','#56341f','#6d4326','#7b4c2b'])
+      : choice(rng,['#5b321c','#704021','#8b542f','#3f2719']);
+    particles.push({
+      x:ship.x + Math.cos(a)*radius,
+      y:ship.y + Math.sin(a)*radius,
+      vx:Math.cos(a)*speed + ship.velX()*0.25,
+      vy:Math.sin(a)*speed + ship.velY()*0.25,
+      life:randRange(rng,0.55,1.50),
+      r:randRange(rng,1.4,3.8),
+      grow:-0.4,
+      drag:0.96,
+      color:debrisShape==='cannon' ? '#1e2025' : ((ship.type==='merchant'||fishing) && debrisShape==='crate' ? '#9a6a3a' : ((ship.type==='merchant'||fishing) && debrisShape==='barrel' ? '#6a4426' : woodColor)),
+      kind:'sinkingDebris',
+      rot:randRange(rng,0,TAU),
+      spin,
+      w:debrisShape==='woodLarge' ? randRange(rng,6,13) : debrisShape==='cannon' ? randRange(rng,3.2,4.8) : randRange(rng,3,9),
+      h:debrisShape==='woodLarge' ? randRange(rng,1.8,3.8) : debrisShape==='cannon' ? randRange(rng,3.2,4.8) : randRange(rng,1.2,3.2),
+      debrisShape
+    });
+  }
+  for(let i=0;i<(ship.type==='warship'?11:fishing?10:10);i++){
+    const a=randRange(rng,0,TAU), sp=randRange(rng,12,42);
+    particles.push({
+      x:ship.x+Math.cos(a)*randRange(rng,4,18), y:ship.y+Math.sin(a)*randRange(rng,4,18),
+      vx:Math.cos(a)*sp, vy:Math.sin(a)*sp,
+      life:randRange(rng,0.45,0.95), r:randRange(rng,2.2,4.4), grow:2.5, drag:0.95,
+      color:'rgba(224,246,250,0.65)', kind:'bubble'
+    });
+  }
+}
+
+function drawFishingSinkingAnimation(g, sprite, drawW, drawH, sinkTimer, duration){
+  const p = 1-clamp(sinkTimer/(duration||2),0,1);
+  const easeOut = (t)=>1-Math.pow(1-clamp(t,0,1),3);
+  const easeIn = (t)=>Math.pow(clamp(t,0,1),2);
+  const splitStart=0.16, breakupEnd=0.60, submergedStart=0.80;
+
+  // Water disturbance and shadow deepen as the working boat goes under.
+  const subT=easeIn((p-submergedStart)/(1-submergedStart));
+  if(subT>0){
+    g.save();
+    g.globalAlpha=0.14+0.18*subT;
+    g.fillStyle='rgba(8,44,62,0.84)';
+    g.beginPath(); g.ellipse(0,drawH*0.16,drawW*(0.32+0.18*subT),drawH*(0.16+0.10*subT),0,0,TAU); g.fill();
+    g.restore();
+  }
+  const ringPhase=clamp((p-0.10)/0.90,0,1);
+  if(ringPhase>0){
+    g.save(); g.lineCap='round';
+    for(let i=0;i<3;i++){
+      const phase=clamp(ringPhase*1.08-i*0.21,0,1);
+      const r=drawW*(0.20+phase*(0.24+i*0.09));
+      g.globalAlpha=0.30*(1-phase);
+      g.strokeStyle='rgba(168,220,235,1)'; g.lineWidth=1.0-i*0.14;
+      g.beginPath(); g.ellipse(0,drawH*(0.08+0.05*phase),r,r*0.36,0,0,TAU); g.stroke();
+    }
+    g.restore();
+  }
+
+  if(p<splitStart){
+    const t=easeOut(p/splitStart);
+    g.save();
+    g.rotate(0.03+0.19*t);
+    g.translate(-drawW*0.012*t,drawH*0.035*t);
+    g.globalAlpha=1-0.05*t;
+    g.drawImage(sprite,-drawW*0.5,-drawH*0.5,drawW,drawH);
+    if(p>0.06){
+      const ct=easeOut((p-0.06)/(splitStart-0.06));
+      g.globalAlpha=0.7*ct;
+      g.strokeStyle='rgba(62,38,20,0.9)'; g.lineWidth=Math.max(1,drawW*0.011); g.lineCap='round';
+      g.beginPath();
+      g.moveTo(-drawW*0.10,-drawH*0.30); g.lineTo(0,-drawH*0.06); g.lineTo(-drawW*0.06,drawH*0.17);
+      g.moveTo(drawW*0.08,-drawH*0.22); g.lineTo(drawW*0.01,drawH*0.02); g.lineTo(drawW*0.10,drawH*0.23);
+      g.stroke();
+    }
+    g.restore();
+    return;
+  }
+
+  const splitT=easeOut((p-splitStart)/(breakupEnd-splitStart));
+  const lateT=easeIn((p-breakupEnd)/(1-breakupEnd));
+  const stern=[[-0.50,-0.50],[-0.17,-0.50],[-0.14,-0.25],[-0.20,0.0],[-0.13,0.25],[-0.18,0.50],[-0.50,0.50]];
+  const deck=[[-0.20,-0.50],[0.12,-0.50],[0.10,-0.25],[0.05,0],[0.12,0.24],[0.08,0.50],[-0.18,0.50],[-0.12,0.24],[-0.20,0.0],[-0.13,-0.25]];
+  const bow=[[0.08,-0.50],[0.50,-0.50],[0.50,0.50],[0.08,0.50],[0.12,0.24],[0.05,0],[0.10,-0.25]];
+  const dx1=-drawW*(0.05+0.23*splitT+0.09*lateT), dy1=drawH*(0.03+0.13*splitT+0.17*lateT);
+  const dx2=drawW*(0.00+0.05*splitT), dy2=drawH*(0.08+0.16*splitT+0.20*lateT);
+  const dx3=drawW*(0.06+0.25*splitT+0.11*lateT), dy3=drawH*(-0.01+0.10*splitT+0.16*lateT);
+  const fade=1-0.62*lateT;
+  drawSpriteFragment(g,sprite,drawW,drawH,stern,dx1,dy1,-0.08-0.50*splitT-0.10*lateT,fade);
+  drawSpriteFragment(g,sprite,drawW,drawH,deck,dx2,dy2,0.11+0.42*splitT+0.13*lateT,fade*0.97);
+  drawSpriteFragment(g,sprite,drawW,drawH,bow,dx3,dy3,0.05+0.28*splitT+0.09*lateT,fade);
+
+  // Fishing net tears free from the rig during the breakup.
+  if(p>0.25){
+    const t=clamp((p-0.25)/0.70,0,1);
+    g.save();
+    g.globalAlpha=0.72*(1-t*0.82);
+    g.strokeStyle='rgba(219,225,206,0.88)'; g.lineWidth=Math.max(0.6,drawW*0.004);
+    for(let i=0;i<5;i++){
+      const sx=-drawW*0.10+i*drawW*0.04;
+      g.beginPath(); g.moveTo(sx,-drawH*0.04); g.lineTo(drawW*(0.28+0.18*t),drawH*(-0.28+i*0.11)+drawH*t*0.16); g.stroke();
+    }
+    g.restore();
+  }
+}
+
+function drawShipSinkingAnimation(g, type, sprite, drawW, drawH, sinkTimer, duration){
+  if(type==='player') return drawPirateSinkingAnimation(g,sprite,drawW,drawH,sinkTimer,duration);
+  if(type==='merchant') return drawMerchantSinkingAnimation(g,sprite,drawW,drawH,sinkTimer,duration);
+  if(type==='fishing') return drawFishingSinkingAnimation(g,sprite,drawW,drawH,sinkTimer,duration);
+  return drawWarshipSinkingAnimation(g,sprite,drawW,drawH,sinkTimer,duration);
+}
+
+// ---------------------------------------------------------------------
+// Ship-ship ramming damage
+// ---------------------------------------------------------------------
+// Ship collision remains a shared soft push. This helper adds a separate
+// damage event only when the overlap represents a real impact at useful
+// closing speed. It does NOT steer AI ships toward collisions, so merchant
+// and warship ramming remains accidental/opportunistic rather than an AI
+// combat strategy.
+function resolveShipRamDamage(a,b,d){
+  if(!CONFIG.combat.ramming?.enabled) return;
+  if(!a.alive || !b.alive || a.state==='sinking' || b.state==='sinking') return;
+  if(a.ramCooldown>0 || b.ramCooldown>0) return;
+  if(d<=0.01) return;
+
+  // Unit vector from A to B. Positive projection means a ship is moving
+  // toward the other vessel along the collision normal.
+  const nx=(b.x-a.x)/d, ny=(b.y-a.y)/d;
+  const approachA=a.velX()*nx + a.velY()*ny;
+  const approachB=b.velX()*(-nx) + b.velY()*(-ny);
+  const minSpeed=CONFIG.combat.ramming.minImpactSpeed;
+
+  let rammer=null, target=null, impactSpeed=0;
+  if(approachA>minSpeed || approachB>minSpeed){
+    if(approachA>=approachB){
+      rammer=a; target=b; impactSpeed=approachA;
+    } else {
+      rammer=b; target=a; impactSpeed=approachB;
+    }
+  }
+  if(!rammer || !target) return;
+
+  // Impact speed is normalized against the rammer's configured top speed so
+  // the same rule works for the player, merchant, and warship.
+  const speedRatio=clamp(impactSpeed/Math.max(1,rammer.maxSpeed),0,1);
+  const baseDamage=CONFIG.combat.ramming.baseDamage + CONFIG.combat.ramming.speedDamage*speedRatio;
+
+  // Broadside impacts are substantially more damaging than bow/stern hits.
+  // The orientation test uses the target's actual heading at impact.
+  const toRammer=Math.atan2(rammer.y-target.y,rammer.x-target.x);
+  const frontalness=Math.abs(Math.cos(angDiff(target.heading,toRammer))); // 0=side, 1=front/rear
+  const broadsideT=clamp(
+    (frontalness-CONFIG.combat.ramming.broadsideThreshold)/
+    Math.max(0.001,CONFIG.combat.ramming.bowSternThreshold-CONFIG.combat.ramming.broadsideThreshold),
+    0,1
+  );
+  const targetAngleMultiplier=lerp(
+    CONFIG.combat.ramming.broadsideDamageMultiplier,
+    CONFIG.combat.ramming.bowSternDamageMultiplier,
+    broadsideT
+  );
+
+  const targetDamage=Math.max(1,Math.round(baseDamage*targetAngleMultiplier));
+  const rammerDamage=Math.max(1,Math.round(baseDamage*CONFIG.combat.ramming.rammingShipDamageMultiplier));
+
+  // Accidental AI-on-AI collisions should not make merchant/warship AI start
+  // a new combat state just because it exchanged collision damage. Player
+  // ramming still uses the normal Ship.damage() reaction for the target.
+  const suppressAiReaction=!rammer.isPlayer && !target.isPlayer;
+  const damageMeta={reason:'shipRamming',suppressAiReaction};
+  target.damage(targetDamage,rammer,damageMeta);
+  rammer.damage(rammerDamage,target,damageMeta);
+
+  // One physical impact produces one damage event even while the hulls remain
+  // close enough for the soft-push collision to run on later frames.
+  const cooldown=CONFIG.combat.ramming.cooldownSeconds;
+  rammer.ramCooldown=cooldown;
+  target.ramCooldown=cooldown;
+}
+
+
+// ---------------------------------------------------------------------
+// Fishing vessel AI and rendering helpers
+// ---------------------------------------------------------------------
+function nearestFishSchoolForVessel(ship){
+  const cfg=CONFIG.spawning.fishingVessels;
+  let best=null, bd=Infinity;
+  for(const school of fishSchools){
+    const d=dist(ship.x,ship.y,school.x,school.y);
+    if(d<bd && d<=cfg.schoolSearchDistance){ bd=d; best=school; }
+  }
+  if(best) return best;
+  for(const school of fishSchools){
+    const d=dist(ship.x,ship.y,school.x,school.y);
+    if(d<bd){ bd=d; best=school; }
+  }
+  return best;
+}
+
+function setFishingVesselState(ship, state){
+  ship.fishingState=state;
+  if(state==='searching') ship.targetSchool=null;
+}
+
+function drawFishingNetOverlay(g,drawW,drawH,state,phase){
+  if(!['deployingNets','fishingPass','retrievingNets'].includes(state)) return;
+  if(!FISHING_NET_SPRITE.complete || FISHING_NET_SPRITE.naturalWidth<=0) return;
+
+  const deployed = state==='fishingPass' ? 1
+    : state==='deployingNets' ? clamp(phase,0,1)
+    : 1-clamp(phase,0,1);
+  if(deployed<=0.02) return;
+
+  const cfg=CONFIG.spawning.fishingVessels;
+  const trailFactor=Number(cfg.netTrailLengthFactor ?? 1.42);
+  const widthFactor=Number(cfg.netSpreadFactor ?? 1.65);
+  const alpha=Number(cfg.netAlpha ?? 0.9);
+
+  // Canvas ship orientation contract: local +X is the bow, local -X is the
+  // stern/transom. The net asset is stored vertically with its tow end at the
+  // top and its bag opening below. Rotating it +90 degrees places the tow end
+  // at local +X and the bag behind the vessel in local -X. The image itself
+  // supplies the realistic mesh, bridles, reinforced edges, floats and lead
+  // line; no synthetic straight guide-lines are drawn over it.
+  const anchorX=-drawW*0.34;
+  const anchorY=drawH*0.015;
+  const netLength=drawW*trailFactor*deployed;
+  const netMouth=drawH*Math.max(0.95,widthFactor)*deployed;
+  const imageW=netMouth*(FISHING_NET_SPRITE.naturalWidth/FISHING_NET_SPRITE.naturalHeight);
+
+  g.save();
+  g.translate(anchorX,anchorY);
+  g.rotate(Math.PI/2);
+  g.globalAlpha=alpha*deployed;
+  g.imageSmoothingEnabled=true;
+  // The tow end is at the image's top edge (y=0). After +90° rotation it
+  // sits exactly at the transom anchor and the full net trails in local -X.
+  g.drawImage(FISHING_NET_SPRITE, -imageW*0.5, 0, imageW, netLength);
+
+  g.restore();
+}
+
+function drawFishingCargo(g,drawW,drawH,cargo,capacity,phase){
+  const fill=clamp(cargo/Math.max(1,capacity),0,1);
+  if(fill<=0.01) return;
+  g.save();
+  g.globalAlpha=0.55+0.35*fill;
+  const rows=4, cols=3;
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      const idx=r*cols+c, threshold=(idx+1)/(rows*cols);
+      if(fill+0.05<threshold) continue;
+      const x=-drawW*0.08 + c*drawW*0.075 + Math.sin(phase+idx)*drawW*0.004;
+      const y=-drawH*0.22 + r*drawH*0.12;
+      g.fillStyle = idx%3===0 ? '#6f4527' : '#85603a';
+      g.fillRect(x-drawW*0.022,y-drawH*0.022,drawW*0.044,drawH*0.044);
+      g.strokeStyle='rgba(35,25,17,0.55)'; g.lineWidth=Math.max(0.6,drawW*0.003);
+      g.strokeRect(x-drawW*0.022,y-drawH*0.022,drawW*0.044,drawH*0.044);
+      g.fillStyle='rgba(210,226,216,0.75)';
+      g.beginPath(); g.ellipse(x+drawW*0.004,y,drawW*0.014,drawH*0.010,0,0,TAU); g.fill();
+    }
+  }
+  g.restore();
+}
+
+function drawFishingUnloadingOverlay(g,drawW,drawH,progress){
+  const remaining=1-clamp(progress,0,1);
+  if(remaining<=0) return;
+  g.save();
+  g.globalAlpha=0.8*remaining;
+  g.strokeStyle='rgba(240,230,206,0.85)'; g.lineWidth=Math.max(0.7,drawW*0.004);
+  g.beginPath(); g.moveTo(drawW*0.02,drawH*0.10); g.quadraticCurveTo(drawW*0.30,drawH*0.18,drawW*0.55,drawH*0.05); g.stroke();
+  g.fillStyle='#84613d';
+  for(let i=0;i<3;i++){
+    const x=drawW*(0.18+0.16*i), y=drawH*(0.18+0.04*Math.sin(i*2.0+progress*7));
+    g.fillRect(x-drawW*0.026,y-drawH*0.020,drawW*0.052,drawH*0.040);
+  }
+  g.restore();
+}
+
+function spawnFishingUnloadParticle(ship, dock){
+  const a=Math.atan2(dock.cy-ship.y,dock.cx-ship.x);
+  const startX=ship.x+Math.cos(a)*ship.hull.length*0.26;
+  const startY=ship.y+Math.sin(a)*ship.hull.length*0.26;
+  const targetX=dock.ex + randRange(rng,-8,8);
+  const targetY=dock.ey + randRange(rng,-8,8);
+  const travel=randRange(rng,0.55,0.95);
+  particles.push({
+    x:startX, y:startY,
+    vx:(targetX-startX)/travel, vy:(targetY-startY)/travel,
+    life:travel, r:3.4, grow:1.1, drag:1, color:choice(rng,['#8b663f','#6c472c','#a47745']), kind:'fishingUnload', rot:randRange(rng,0,TAU), spin:randRange(rng,-3,3),
+    w:randRange(rng,4,7), h:randRange(rng,3,5)
+  });
+}
+
+function updateFishingVesselAI(ship,dt,world){
+  const cfg=CONFIG.spawning.fishingVessels;
+  const player=world.player;
+  const dToPlayer=player ? dist(ship.x,ship.y,player.x,player.y) : Infinity;
+
+  // A damaged fishing vessel uses the same non-combat flee response as a merchant.
+  if(ship.aiState==='flee'){
+    const away=Math.atan2(ship.y-player.y,ship.x-player.x);
+    const tx=ship.x+Math.cos(away)*CONFIG.ships.ai.fleeDistance;
+    const ty=ship.y+Math.sin(away)*CONFIG.ships.ai.fleeDistance;
+    ship.steerToward(tx,ty,dt,1.0);
+    if(dToPlayer > Math.max(cfg.schoolSearchDistance*0.6, CONFIG.ships.ai.fleeDistance*1.2)) {
+      ship.aiState='fishing';
+      ship.fishingState='searching';
+      ship.waypoint=null;
+    }
+    return;
+  }
+
+  ship.aiState='fishing';
+  let school=ship.targetSchool;
+  if(school && !fishSchools.includes(school)) school=null;
+  ship.targetSchool=school;
+
+  if(ship.fishingState==='searching'){
+    school=nearestFishSchoolForVessel(ship);
+    ship.targetSchool=school;
+    if(school) {
+      ship.passDirection=ship.passDirection || 1;
+      ship.fishingState='approachSchool';
+    } else {
+      ship.waypoint = ship.waypoint || pickWaypoint(ship);
+      ship.steerToward(ship.waypoint.x,ship.waypoint.y,dt,0.45);
+      if(dist(ship.x,ship.y,ship.waypoint.x,ship.waypoint.y)<CONFIG.ships.ai.waypointArrivalDistance) ship.waypoint=null;
+      return;
+    }
+  }
+
+  if(ship.fishingState==='approachSchool'){
+    if(!ship.targetSchool){ ship.fishingState='searching'; return; }
+    const sh=ship.targetSchool;
+    const passAng=sh.heading;
+    ship.fishingPassHeading=passAng;
+    const dir=ship.passDirection||1;
+    const distOffset=sh.radius+cfg.schoolApproachOffset;
+    const tx=sh.x-Math.cos(passAng)*distOffset*dir;
+    const ty=sh.y-Math.sin(passAng)*distOffset*dir;
+    ship.steerToward(tx,ty,dt,cfg.approachThrottle);
+    if(dist(ship.x,ship.y,tx,ty)<24){
+      ship.fishingState='deployingNets';
+      ship.fishingTimer=cfg.deployDuration;
+      ship.fishingPassHeading=passAng;
+    }
+    return;
+  }
+
+  if(ship.fishingState==='deployingNets'){
+    const sh=ship.targetSchool;
+    if(!sh){ ship.fishingState='searching'; return; }
+    ship.fishingTimer=Math.max(0,ship.fishingTimer-dt);
+    const dir=ship.passDirection||1;
+    const passAng=ship.fishingPassHeading ?? sh.heading;
+    const endDist=sh.radius+cfg.schoolPassPadding;
+    const tx=sh.x+Math.cos(passAng)*endDist*dir;
+    const ty=sh.y+Math.sin(passAng)*endDist*dir;
+    ship.steerToward(tx,ty,dt,cfg.passThrottle*0.65);
+    if(ship.fishingTimer<=0){
+      ship.fishingState='fishingPass';
+      ship.passCompleted=false;
+    }
+    return;
+  }
+
+  if(ship.fishingState==='fishingPass'){
+    const sh=ship.targetSchool;
+    if(!sh){ ship.fishingState='searching'; return; }
+    const dir=ship.passDirection||1;
+    const passAng=ship.fishingPassHeading ?? sh.heading;
+    const endDist=sh.radius+cfg.schoolPassPadding;
+    const tx=sh.x+Math.cos(passAng)*endDist*dir;
+    const ty=sh.y+Math.sin(passAng)*endDist*dir;
+    ship.steerToward(tx,ty,dt,cfg.passThrottle);
+    if(!ship.passCompleted && dist(ship.x,ship.y,tx,ty)<28){
+      const caught=Math.floor(randRange(rng,cfg.fishPerPassMin,cfg.fishPerPassMax+1));
+      ship.fishCargo=Math.min(ship.fishHoldCapacity,ship.fishCargo+caught);
+      ship.lastCatch=caught;
+      ship.passCompleted=true;
+      ship.fishingState='retrievingNets';
+      ship.fishingTimer=cfg.retrieveDuration;
+    }
+    return;
+  }
+
+  if(ship.fishingState==='retrievingNets'){
+    ship.fishingTimer=Math.max(0,ship.fishingTimer-dt);
+    ship.throttle=0.24;
+    ship.turnInput=0;
+    if(ship.fishingTimer<=0){
+      if(ship.fishCargo>=ship.fishHoldCapacity){
+        ship.targetDock=nearestDock(ship.x,ship.y,Infinity) || (docks.length ? choice(rng,docks) : null);
+        ship.fishingState='approachDock';
+      } else {
+        ship.passDirection=(ship.passDirection||1)*-1;
+        ship.fishingState='approachSchool';
+      }
+    }
+    return;
+  }
+
+  if(ship.fishingState==='approachDock'){
+    if(!ship.targetDock){ ship.targetDock=nearestDock(ship.x,ship.y,Infinity); }
+    if(!ship.targetDock){ ship.fishingState='searching'; return; }
+    const d=ship.targetDock;
+    ship.steerToward(d.cx,d.cy,dt,cfg.dockThrottle);
+    if(dist(ship.x,ship.y,d.cx,d.cy)<cfg.dockArrivalDistance){
+      ship.x=d.cx; ship.y=d.cy; ship.heading=d.angle; ship.speed=0; ship.throttle=0; ship.turnInput=0;
+      ship.fishingState='unloading';
+      ship.fishingTimer=cfg.unloadDuration;
+      ship.unloadEmitTimer=0;
+    }
+    return;
+  }
+
+  if(ship.fishingState==='unloading'){
+    ship.speed=lerp(ship.speed,0,Math.min(1,dt*5));
+    ship.throttle=0; ship.turnInput=0;
+    ship.fishingTimer=Math.max(0,ship.fishingTimer-dt);
+    ship.unloadEmitTimer=(ship.unloadEmitTimer||0)-dt;
+    if(ship.unloadEmitTimer<=0 && ship.targetDock){
+      ship.unloadEmitTimer=cfg.unloadParticleInterval;
+      spawnFishingUnloadParticle(ship,ship.targetDock);
+    }
+    if(ship.fishingTimer<=0){
+      ship.fishCargo=0;
+      ship.lastCatch=0;
+      ship.targetDock=null;
+      ship.targetSchool=null;
+      ship.passCompleted=false;
+      ship.fishingState='searching';
+    }
+  }
+}
+// ---------------------------------------------------------------------
+// Ship class
+// ---------------------------------------------------------------------
+let idCounter = 1;
+class Ship{
+  constructor(opts){
+    this.id = idCounter++;
+    this.x = opts.x; this.y = opts.y;
+    this.heading = opts.heading!=null? opts.heading : randRange(rng,0,TAU);
+    this.speed = 0;
+    this.throttle = 0; // -1..1 target
+    this.type = opts.type; // 'player','merchant','warship','fishing'
+    this.isPlayer = opts.type==='player';
+    this.name = opts.name || 'Unknown Vessel';
+    this.hull = opts.hull || {length:CONFIG.ships.defaults.hullLength, width:CONFIG.ships.defaults.hullWidth};
+    this.hitRadius = Math.max(this.hull.length,this.hull.width)*CONFIG.combat.shipHitRadiusFactor;
+    this.maxHealth = opts.maxHealth;
+    this.health = this.maxHealth;
+    this.maxSpeed = opts.maxSpeed;
+    this.turnRate = opts.turnRate;
+    this.cannonRange = opts.cannonRange ?? CONFIG.ships.defaults.cannonRange;
+    this.cannonDamage = opts.cannonDamage ?? CONFIG.ships.defaults.cannonDamage;
+    this.cannonCooldownMax = opts.cannonCooldown ?? CONFIG.ships.defaults.cannonCooldown;
+    this.cannonCooldown = 0;
+    this.state = 'active'; // active, surrendering, sinking, removed
+    this.sinkTimer = 0;
+    this.goldValue = opts.goldValue || 0;
+    this.sailColor = opts.sailColor || '#d8cdb0';
+    this.hullColor = opts.hullColor || '#5a3b22';
+    this.flagColor = opts.flagColor || '#ffffff';
+    this.trail = [];
+    this.aiState = 'patrol';
+    this.waypoint = null;
+    // Milestone 1 navigation state: patrol-only route planning around islands.
+    this.navRoute = null;
+    this.navIndex = 0;
+    this.navTarget = null;
+    this.navSourceTarget = null;
+    this.navReplanCooldown = 0;
+    this.navValidationTimer = 0;
+    this.aggroRange = opts.aggroRange ?? CONFIG.ships.defaults.aggroRange;
+    this.hitFlash = 0;
+    this.repairCooldown = 0;
+    this.wakeTimer = 0;
+    // Rendering-only state for ship sinking animations. This flag
+    // prevents one-time debris spawning from repeating every frame. It does
+    // not participate in gameplay state or collision/physics decisions.
+    this.sinkEffectSpawned = false;
+    // Gameplay cooldown for ship-to-ship ram damage. This is separate from
+    // the existing wildlife ram cooldown and has no bearing on rendering.
+    this.ramCooldown = 0;
+    // Fishing-vessel-only cargo and AI state. These are inert for other ship types.
+    this.fishHoldCapacity = opts.fishHoldCapacity || 0;
+    this.fishCargo = opts.fishCargo || 0;
+    this.fishingState = opts.fishingState || (this.type==='fishing' ? 'searching' : null);
+    this.targetSchool = null;
+    this.targetDock = null;
+    this.fishingTimer = 0;
+    this.fishingPassHeading = this.heading;
+    this.passDirection = 1;
+    this.passCompleted = false;
+    this.unloadEmitTimer = 0;
+    this.lastCatch = 0;
+  }
+  get alive(){ return this.state!=='removed'; }
+  damage(amount, source, meta={}){
+    if(this.state==='sinking'||this.state==='removed') return;
+    this.health -= amount;
+    this.hitFlash = 0.25;
+    if(!meta.suppressAiReaction && !this.isPlayer && this.aiState!=='flee' && this.aiState!=='attack'){
+      this.aiState = (this.type==='merchant' || this.type==='fishing') ? 'flee' : 'attack';
+      if(this.type==='fishing') this.fishingState = this.fishingState || 'searching';
+    }
+    if(this.health <= this.maxHealth*CONFIG.combat.surrenderHealthFraction && this.state==='active' && !this.isPlayer){
+      this.state = 'surrendering';
+    }
+    if(this.health <= 0){
+      this.health = 0;
+      this.state = 'sinking';
+      this.sinkTimer = CONFIG.combat.sinkingDurationSeconds;
+      if(this.type==='player') spawnPirateSinkingDebris(this);
+      else spawnMerchantOrWarshipSinkingDebris(this);
+      Audio2.sink();
+      if(!this.isPlayer){
+        awardGold(Math.round(this.goldValue*CONFIG.combat.surrenderGoldFraction), this.x, this.y, 'Sunk the '+this.name+'!');
+      }
+    }
+  }
+  fireBroadside(targetX,targetY){
+    if(this.cannonCooldown>0) return false;
+    const toT = Math.atan2(targetY-this.y, targetX-this.x);
+    const left = this.heading - Math.PI/2;
+    const right = this.heading + Math.PI/2;
+    const dl = Math.abs(angDiff(left,toT));
+    const dr = Math.abs(angDiff(right,toT));
+    const side = dl<dr ? left : right;
+    const nCannons = CONFIG.ships.cannon.count;
+    for(let i=0;i<nCannons;i++){
+      const spread = (i-(nCannons-1)/2) * CONFIG.ships.cannon.spreadRadians;
+      const ang = side + spread;
+      const along = (i-(nCannons-1)/2) * (this.hull.length*CONFIG.ships.cannon.alongHullFactor);
+      const ox = this.x + Math.cos(this.heading)*along + Math.cos(side)*(this.hull.width*0.5+CONFIG.ships.cannon.sideOffset);
+      const oy = this.y + Math.sin(this.heading)*along + Math.sin(side)*(this.hull.width*0.5+CONFIG.ships.cannon.sideOffset);
+      const spd = CONFIG.ships.cannon.muzzleSpeed;
+      fireCannonball(this, ox,oy, Math.cos(ang)*spd + this.velX(), Math.sin(ang)*spd + this.velY(), this.cannonDamage);
+    }
+    // muzzle smoke
+    for(let i=0;i<CONFIG.ships.cannon.muzzleSmokeCount;i++){
+      addParticle({ x:this.x+Math.cos(side)*this.hull.width, y:this.y+Math.sin(side)*this.hull.width,
+        vx: Math.cos(side)*randRange(rng,20,60), vy: Math.sin(side)*randRange(rng,20,60),
+        life: randRange(rng,0.5,1.0), r: randRange(rng,5,10), grow:8, drag:0.96, color:'rgba(200,200,200,0.55)', kind:'smoke' });
+    }
+    this.cannonCooldown = this.cannonCooldownMax;
+    Audio2.cannon();
+    return true;
+  }
+  velX(){ return Math.cos(this.heading)*this.speed; }
+  velY(){ return Math.sin(this.heading)*this.speed; }
+  update(dt, world){
+    if(this.state==='sinking'){
+      this.sinkTimer -= dt;
+      this.speed *= CONFIG.combat.shipCollisionDamping;
+      if(this.sinkTimer<=0){ this.state='removed'; }
+      if(rng()<CONFIG.combat.sinkingBubbleChance) addParticle({x:this.x+randRange(rng,CONFIG.combat.sinkingBubbleOffsetMin,CONFIG.combat.sinkingBubbleOffsetMax), y:this.y+randRange(rng,CONFIG.combat.sinkingBubbleOffsetMin,CONFIG.combat.sinkingBubbleOffsetMax), vx:0,vy:CONFIG.combat.sinkingBubbleRiseSpeed,
+        life:0.8, r:randRange(rng,3,7), grow:6, drag:0.95, color:'rgba(255,255,255,0.5)', kind:'bubble'});
+      this.x += this.velX()*dt; this.y += this.velY()*dt;
+      return;
+    }
+    if(this.state==='removed') return;
+
+    this.cannonCooldown = Math.max(0, this.cannonCooldown-dt);
+    this.ramCooldown = Math.max(0, this.ramCooldown-dt);
+    this.hitFlash = Math.max(0, this.hitFlash-dt);
+
+    if(!this.isPlayer) this.runAI(dt, world);
+
+    // physics
+    const wb = windBonus(this.heading);
+    const targetSpeed = this.throttle * this.maxSpeed * wb;
+    const accel = this.throttle!==0 ? CONFIG.ships.movement.accelerationWhenThrottled : CONFIG.ships.movement.accelerationWhenIdle;
+    this.speed = lerp(this.speed, targetSpeed, clamp(accel*dt/ (this.maxSpeed*0.6+1), 0, 1));
+    if(this.throttle===0) this.speed *= Math.pow(CONFIG.ships.movement.idleDragPer60Hz, dt*CONFIG.runtime.physicsReferenceHz);
+
+    const turnFactor = CONFIG.ships.movement.turnFactorBase + CONFIG.ships.movement.turnFactorSpeedWeight*clamp(Math.abs(this.speed)/(this.maxSpeed||1), 0, 1);
+    this.heading += this.turnInput * this.turnRate * turnFactor * dt;
+
+    let nx = this.x + this.velX()*dt;
+    let ny = this.y + this.velY()*dt;
+
+    // island collision
+    const ic = islandCollision(nx,ny, this.hitRadius);
+    if(ic){
+      nx += ic.nx*ic.overlap; ny += ic.ny*ic.overlap;
+      this.speed *= CONFIG.combat.islandCollisionSpeedFactor;
+      // A routed ship has physically touched land. Throw away the route so
+      // the next AI update replans from the ship's actual pushed-out position.
+      if(!this.isPlayer && this.navRoute){
+        this.navRoute = null;
+        this.navIndex = 0;
+        this.navValidationTimer = 0;
+        this.navReplanCooldown = 0;
+      }
+    }
+    nx = clamp(nx, CONFIG.runtime.worldBoundary, WORLD.size-CONFIG.runtime.worldBoundary);
+    ny = clamp(ny, CONFIG.runtime.worldBoundary, WORLD.size-CONFIG.runtime.worldBoundary);
+    this.x = nx; this.y = ny;
+
+    // wake trail
+    this.wakeTimer -= dt;
+    if(this.wakeTimer<=0 && Math.abs(this.speed)>CONFIG.ships.movement.wakeMinSpeed){
+      this.wakeTimer = CONFIG.ships.movement.wakeIntervalSeconds;
+      const back = this.heading+Math.PI;
+      addParticle({ x:this.x+Math.cos(back)*this.hull.length*0.5, y:this.y+Math.sin(back)*this.hull.length*0.5,
+        vx: Math.cos(back)*10+randRange(rng,-6,6), vy: Math.sin(back)*10+randRange(rng,-6,6),
+        life: 1.6, r: 3, grow: 9, drag:0.97, color:'rgba(255,255,255,0.35)', kind:'wake' });
+    }
+
+    // ship-ship collision (soft push)
+    for(const other of allShips()){
+      if(other===this || !other.alive || other.state==='sinking') continue;
+      const d = dist(this.x,this.y,other.x,other.y);
+      const minD = this.hitRadius+other.hitRadius;
+      if(d<minD && d>0.01){
+        // Resolve the damage event only once for each pair. The soft push
+        // remains symmetric because every ship still runs the existing
+        // collision-separation code.
+        if(this.id<other.id){
+          resolveShipRamDamage(this,other,d);
+        }
+        const push = (minD-d)/2;
+        const nxp=(this.x-other.x)/d, nyp=(this.y-other.y)/d;
+        this.x += nxp*push; this.y += nyp*push;
+        this.speed *= CONFIG.combat.shipCollisionDamping;
+      }
+    }
+  }
+  runAI(dt, world){
+    const player = world.player;
+    const dToPlayer = dist(this.x,this.y,player.x,player.y);
+
+    if(this.type==='fishing'){
+      updateFishingVesselAI(this,dt,world);
+      return;
+    }
+
+    if(this.aiState==='patrol'){
+      if(!this.waypoint || dist(this.x,this.y,this.waypoint.x,this.waypoint.y)<CONFIG.ships.ai.waypointArrivalDistance){
+        this.waypoint = pickWaypoint(this);
+      }
+      if(player.alive && player.state!=='sinking' && dToPlayer < this.aggroRange && this.type==='warship'){
+        this.aiState='attack';
+      }
+      steerTowardNavigated(this,this.waypoint,dt,0.55);
+    } else if(this.aiState==='attack'){
+      if(!player.alive || player.state==='sinking' || dToPlayer > this.aggroRange*CONFIG.ships.ai.attackExitMultiplier){
+        this.aiState='patrol'; this.waypoint=null;
+      } else {
+        // Keep the ship moving around the player, but actively steer the hull
+        // into a broadside firing orientation. The previous implementation
+        // only fired when an orbiting heading happened to fall inside the
+        // broadside tolerance, which could leave a warship circling forever.
+        const desiredR = this.cannonRange*CONFIG.ships.ai.attackOrbitRadiusFactor;
+        const toP = Math.atan2(player.y-this.y, player.x-this.x);
+        const orbit = toP + Math.PI/2;
+        const tx = player.x + Math.cos(orbit)*desiredR;
+        const ty = player.y + Math.sin(orbit)*desiredR;
+
+        if(dToPlayer <= this.cannonRange){
+          const broadsideA = toP + Math.PI/2;
+          const broadsideB = toP - Math.PI/2;
+          const desiredHeading = Math.abs(angDiff(this.heading,broadsideA)) <= Math.abs(angDiff(this.heading,broadsideB))
+            ? broadsideA : broadsideB;
+          const headingError = angDiff(this.heading,desiredHeading);
+          this.turnInput = clamp(headingError*CONFIG.ships.ai.steerInputGain,-1,1);
+          this.throttle = dToPlayer < desiredR*0.65 ? CONFIG.ships.ai.attackCloseSteerThrottle : CONFIG.ships.ai.attackFarSteerThrottle;
+
+          if(Math.abs(headingError) <= CONFIG.ships.ai.attackBroadsideAngleTolerance && this.cannonCooldown<=0){
+            this.fireBroadside(player.x,player.y);
+          }
+        } else {
+          this.steerToward(tx,ty,dt,CONFIG.ships.ai.attackFarSteerThrottle);
+        }
+      }
+    } else if(this.aiState==='flee'){
+      const away = Math.atan2(this.y-player.y, this.x-player.x);
+      const tx = this.x+Math.cos(away)*CONFIG.ships.ai.fleeDistance, ty=this.y+Math.sin(away)*CONFIG.ships.ai.fleeDistance;
+      this.steerToward(tx,ty,dt,1.0);
+      if(dToPlayer > this.aggroRange*CONFIG.ships.ai.fleeExitMultiplier){
+        this.aiState='patrol'; this.waypoint=null;
+      }
+    }
+  }
+  steerToward(tx,ty,dt,throttleScale){
+    const desired = Math.atan2(ty-this.y, tx-this.x);
+    const diff = angDiff(this.heading, desired);
+    this.turnInput = clamp(diff*CONFIG.ships.ai.steerInputGain, -1, 1);
+    this.throttle = clamp(throttleScale,0,1) * (Math.abs(diff)>2.4? 0.3:1);
+  }
+  draw(g, camera){
+    const sx = this.x-camera.x, sy = this.y-camera.y;
+    if(sx < -180 || sx > W+180 || sy < -180 || sy > H+180) return;
+
+    const art = CONFIG.ships.visual[this.type] || CONFIG.ships.visual.merchant;
+    const sprite = SHIP_SPRITES[this.type];
+    const scale = art.scale || 1;
+    const L = this.hull.length * scale;
+    const Wd = this.hull.width * scale;
+    const common = CONFIG.ships.visual.common;
+
+    g.save();
+    g.translate(sx,sy);
+    g.rotate(this.heading);
+
+    // The older renderer drew three long static wake guide lines behind every
+    // ship. Those lines competed with the vessel art and, for fishing vessels,
+    // obscured the trailing net. The particle-based wake trail remains intact;
+    // only the distracting static line overlay has been removed.
+
+    if(sprite && sprite.complete && sprite.naturalWidth>0){
+      // Sprite width is anchored to the existing gameplay hull length. Its
+      // aspect ratio is preserved so the supplied silhouette is not distorted.
+      const drawW = L;
+      const drawH = drawW * (sprite.naturalHeight / sprite.naturalWidth);
+
+      if(this.state==='sinking') {
+        drawShipSinkingAnimation(g, this.type, sprite, drawW, drawH, this.sinkTimer, CONFIG.combat.sinkingDurationSeconds);
+      } else {
+        const sinkT = this.state==='sinking'
+          ? clamp(this.sinkTimer/CONFIG.combat.sinkingDurationSeconds,0,1)
+          : 1;
+        g.globalAlpha = this.state==='sinking' ? 0.35 + 0.65*sinkT : 1;
+
+        if(this.type==='fishing'){
+          const fishingCfg=CONFIG.spawning.fishingVessels;
+          const phaseDenom=this.fishingState==='deployingNets' ? fishingCfg.deployDuration : fishingCfg.retrieveDuration;
+          const phase=phaseDenom>0 ? clamp(this.fishingTimer/phaseDenom,0,1) : 0;
+          // Draw the deployed net first so it sits naturally in the water
+          // behind the hull/transom instead of painting over the vessel.
+          drawFishingNetOverlay(g,drawW,drawH,this.fishingState, this.fishingState==='deployingNets' ? 1-phase : phase);
+        }
+
+        g.drawImage(sprite, -drawW*0.5, -drawH*0.5, drawW, drawH);
+
+        // Preserve the existing hit-flash mechanic without replacing the sprite.
+        if(this.hitFlash>0){
+          g.globalCompositeOperation='source-atop';
+          g.fillStyle='rgba(255,255,255,'+clamp(this.hitFlash/0.25,0,1)+')';
+          g.fillRect(-drawW*0.55,-drawH*0.55,drawW*1.1,drawH*1.1);
+          g.globalCompositeOperation='source-over';
+        }
+        g.globalAlpha = 1;
+
+        if(this.type==='fishing'){
+          const fishingCfg=CONFIG.spawning.fishingVessels;
+          const phaseDenom=this.fishingState==='deployingNets' ? fishingCfg.deployDuration : fishingCfg.retrieveDuration;
+          const phase=phaseDenom>0 ? clamp(this.fishingTimer/phaseDenom,0,1) : 0;
+          drawFishingCargo(g,drawW,drawH,this.fishCargo,this.fishHoldCapacity,waterTime*2.2);
+          if(this.fishingState==='unloading') drawFishingUnloadingOverlay(g,drawW,drawH,1-(this.fishingTimer/fishingCfg.unloadDuration));
+        }
+
+        // Preserve the surrender-state visual cue while keeping the reference art.
+        if(this.state==='surrendering'){
+          g.fillStyle='#f2f2f2';
+          g.strokeStyle='rgba(60,45,30,0.65)';
+          g.lineWidth=0.5;
+          const flagX=-drawW*0.30;
+          g.beginPath();
+          g.moveTo(flagX, -drawH*0.28);
+          g.lineTo(flagX+drawW*0.12, -drawH*0.22);
+          g.lineTo(flagX, -drawH*0.15);
+          g.closePath();
+          g.fill(); g.stroke();
+        }
+      }
+    } else {
+      // Tiny loading fallback. It is only visible before the local sprite has
+      // finished loading and does not participate in any game mechanics.
+      g.fillStyle=this.hitFlash>0?'#ffffff':'#4b321f';
+      g.strokeStyle='#c28a4b'; g.lineWidth=1.2;
+      g.beginPath();
+      g.moveTo(L*0.5,0);
+      g.quadraticCurveTo(L*0.28,-Wd*0.45,-L*0.34,-Wd*0.36);
+      g.quadraticCurveTo(-L*0.5,0,-L*0.34,Wd*0.36);
+      g.quadraticCurveTo(L*0.28,Wd*0.45,L*0.5,0);
+      g.closePath();
+      g.fill(); g.stroke();
+    }
+
+    g.restore();
+
+    // Health/surrender UI remains screen-aligned, independent of ship rotation.
+    if(!this.isPlayer && this.state!=='sinking'){
+      const hp = this.health/this.maxHealth;
+      if(hp<0.999){
+        g.save();
+        g.translate(sx,sy - this.hull.width*scale - 14);
+        g.fillStyle='rgba(0,0,0,0.5)'; g.fillRect(-20,-4,40,7);
+        g.fillStyle = this.state==='surrendering' ? '#f2d34a' : (hp>0.5?'#5bd15b':'#e0522f');
+        g.fillRect(-19,-3,38*hp,5);
+        g.restore();
+      }
+      if(this.state==='surrendering'){
+        g.save(); g.translate(sx,sy-this.hull.width*scale-24);
+        g.font='11px var(--font-body)'; g.fillStyle='#f2f2f2'; g.textAlign='center';
+        g.fillText('⚑ surrendering',0,0); g.restore();
+      }
+    }
+  }
+}
+
+function pickWaypoint(ship){
+  if(rng()<CONFIG.ships.ai.dockWaypointChance && docks.length){
+    const d = choice(rng,docks);
+    return { x: d.cx + randRange(rng,CONFIG.ships.ai.dockWaypointJitterMin,CONFIG.ships.ai.dockWaypointJitterMax), y: d.cy + randRange(rng,CONFIG.ships.ai.dockWaypointJitterMin,CONFIG.ships.ai.dockWaypointJitterMax) };
+  }
+  return { x: randRange(rng,CONFIG.ships.ai.randomWaypointMargin,WORLD.size-CONFIG.ships.ai.randomWaypointMargin), y: randRange(rng,CONFIG.ships.ai.randomWaypointMargin,WORLD.size-CONFIG.ships.ai.randomWaypointMargin) };
+}
+
+// ---------------------------------------------------------------------
+// Game state
+// ---------------------------------------------------------------------
+const shipNames = {
+  merchant: ["Fat Duchess","Golden Hind","Merry Trader","Silver Gull","Coral Maiden","Spice Runner","Amber Tide","Honest Hattie"],
+  warship: ["HMS Vigilant","HMS Retribution","Royal Falcon","Iron Duke","HMS Sentinel","Crown's Wrath","HMS Marauder"]
+};
+let usedNames = new Set();
+function pickName(type){
+  const pool = shipNames[type];
+  let n = choice(rng,pool);
+  let tries=0;
+  while(usedNames.has(n) && tries<10){ n = choice(rng,pool); tries++; }
+  usedNames.add(n);
+  return n;
+}
+
+let enemies = [];
+let fishingVessels = [];
+let player = null;
+let camera = { x:0, y:0 };
+let toasts = [];
+let gold = 0, kills = 0;
+let gameState = 'start'; // start, playing, ended
+let elapsed = 0;
+
+function awardGold(amount, x,y, message){
+  gold += amount;
+  floatingGold.push({ x,y, amount, life: 1.0 });
+  if(message) showToast(message + '  (+'+amount+'g)');
+  Audio2.coin();
+  updateHUDNumbers();
+}
+function showToast(msg){
+  const el = document.createElement('div');
+  el.className='toast'; el.textContent = msg;
+  const area = document.getElementById('toastArea');
+  area.appendChild(el);
+  setTimeout(()=>{ el.remove(); }, CONFIG.interaction.toastDurationSeconds*1000);
+}
+
+function allShips(){
+  const arr = enemies.slice();
+  arr.push(...fishingVessels);
+  if(player) arr.push(player);
+  return arr;
+}
+
+function findEnemySpawnSpot(initialSpawn=false){
+  // Initial enemies are placed in a water ring around the player so a new run
+  // actually contains visible/encounterable threats. Later spawns still use
+  // the full-world distribution, preserving the open-world behavior.
+  const attempts = CONFIG.spawning.enemySpawnMaxAttempts || 40;
+  const minRing = CONFIG.spawning.enemyInitialRingMin || 1050;
+  const maxRing = CONFIG.spawning.enemyInitialRingMax || 1800;
+  const margin = CONFIG.spawning.enemySpawnWaterMargin;
+  const boundary = CONFIG.spawning.findClearSpawnBoundary;
+
+  for(let i=0;i<attempts;i++){
+    let x,y;
+    if(initialSpawn && player){
+      const a = randRange(rng,0,TAU);
+      const r = randRange(rng,minRing,maxRing);
+      x = player.x + Math.cos(a)*r;
+      y = player.y + Math.sin(a)*r;
+    } else {
+      x = randRange(rng,margin,WORLD.size-margin);
+      y = randRange(rng,margin,WORLD.size-margin);
+    }
+    x = clamp(x,boundary,WORLD.size-boundary);
+    y = clamp(y,boundary,WORLD.size-boundary);
+
+    if(player && dist(x,y,player.x,player.y) < CONFIG.spawning.enemySpawnPlayerExclusionRadius) continue;
+    let clear = true;
+    for(const isl of islands){
+      if(dist(x,y,isl.x,isl.y) < isl.radius + CONFIG.spawning.enemySpawnClearance){ clear=false; break; }
+    }
+    if(!clear) continue;
+    for(const e of enemies){
+      if(e.alive && dist(x,y,e.x,e.y) < CONFIG.spawning.enemySpawnSeparation) { clear=false; break; }
+    }
+    if(clear) return {x,y};
+  }
+
+  // Last-resort fallback: search a smaller ring around the player before
+  // allowing the old center-based behavior. This prevents a failed spawn
+  // search from silently putting an enemy inside an island.
+  if(player){
+    for(let r=CONFIG.spawning.enemySpawnPlayerExclusionRadius+120;r<=2200;r+=120){
+      for(let i=0;i<12;i++){
+        const a=i*TAU/12;
+        const x=clamp(player.x+Math.cos(a)*r,boundary,WORLD.size-boundary);
+        const y=clamp(player.y+Math.sin(a)*r,boundary,WORLD.size-boundary);
+        if(!islandCollision(x,y,CONFIG.spawning.enemySpawnClearance) &&
+           islands.every(isl=>dist(x,y,isl.x,isl.y)>=isl.radius+CONFIG.spawning.enemySpawnClearance)){
+          return {x,y};
+        }
+      }
+    }
+  }
+  return findClearSpawn(WORLD.size/2,WORLD.size/2,CONFIG.spawning.enemySpawnClearance);
+}
+
+function spawnEnemy(opts={}){
+  if(enemies.filter(e=>e.alive).length >= CONFIG.spawning.enemyPopulationCap) return false;
+  const isWarship = rng()<CONFIG.spawning.enemyWarshipChance;
+  const spot = findEnemySpawnSpot(!!opts.initial);
+  if(!spot) return false;
+  let ship;
+  if(isWarship){
+    ship = new Ship({
+      x:spot.x, y:spot.y, type:'warship', name: pickName('warship'),
+      hull:{length:CONFIG.ships.warship.hullLength,width:CONFIG.ships.warship.hullWidth}, maxHealth:CONFIG.ships.warship.maxHealth, maxSpeed:CONFIG.ships.warship.maxSpeed, turnRate:CONFIG.ships.warship.turnRate,
+      cannonRange:CONFIG.ships.warship.cannonRange, cannonDamage:CONFIG.ships.warship.cannonDamage, cannonCooldown:CONFIG.ships.warship.cannonCooldown, goldValue: randRange(rng,CONFIG.ships.warship.goldMin,CONFIG.ships.warship.goldMax),
+      sailColor:'#cfd6df', hullColor:'#2c3140', flagColor:'#a83a35', aggroRange:CONFIG.ships.warship.aggroRange
+    });
+  } else {
+    ship = new Ship({
+      x:spot.x, y:spot.y, type:'merchant', name: pickName('merchant'),
+      hull:{length:CONFIG.ships.merchant.hullLength,width:CONFIG.ships.merchant.hullWidth}, maxHealth:CONFIG.ships.merchant.maxHealth, maxSpeed:CONFIG.ships.merchant.maxSpeed, turnRate:CONFIG.ships.merchant.turnRate,
+      cannonRange:CONFIG.ships.merchant.cannonRange, cannonDamage:CONFIG.ships.merchant.cannonDamage, cannonCooldown:CONFIG.ships.merchant.cannonCooldown, goldValue: randRange(rng,CONFIG.ships.merchant.goldMin,CONFIG.ships.merchant.goldMax),
+      sailColor:'#e6d5a8', hullColor:'#6b4a2a', flagColor:'#a8842f', aggroRange:CONFIG.ships.merchant.aggroRange
+    });
+  }
+  ship.turnInput = 0;
+  enemies.push(ship);
+  return true;
+}
+
+
+function findFishingVesselSpawnSpot(){
+  const cfg=CONFIG.spawning.fishingVessels;
+  for(let i=0;i<160;i++){
+    const x=randRange(fishingVesselRng,cfg.spawnMargin,WORLD.size-cfg.spawnMargin);
+    const y=randRange(fishingVesselRng,cfg.spawnMargin,WORLD.size-cfg.spawnMargin);
+    if(player && dist(x,y,player.x,player.y)<cfg.spawnPlayerExclusionRadius) continue;
+    if(islands.some(isl=>dist(x,y,isl.x,isl.y)<isl.radius+cfg.spawnClearance)) continue;
+    if(enemies.some(e=>e.alive && dist(x,y,e.x,e.y)<cfg.spawnSeparation)) continue;
+    if(fishingVessels.some(f=>f.alive && dist(x,y,f.x,f.y)<cfg.spawnSeparation)) continue;
+    return {x,y};
+  }
+  return findClearSpawn(WORLD.size*0.55,WORLD.size*0.55,cfg.spawnClearance);
+}
+
+function spawnFishingVessel(){
+  const cfg=CONFIG.spawning.fishingVessels;
+  if(fishingVessels.filter(f=>f.alive).length>=cfg.maxActive) return false;
+  const spot=findFishingVesselSpawnSpot();
+  const name=choice(fishingVesselRng,['Sea Harvest','Silver Net','Morning Catch','Blue Gull','Harbor Bounty','Netter Belle','Fair Catch','Tide Fisher']);
+  const ship=new Ship({
+    x:spot.x,y:spot.y,type:'fishing',name,heading:randRange(fishingVesselRng,0,TAU),
+    hull:{length:CONFIG.ships.fishing.hullLength,width:CONFIG.ships.fishing.hullWidth},
+    maxHealth:CONFIG.ships.fishing.maxHealth,maxSpeed:CONFIG.ships.fishing.maxSpeed,turnRate:CONFIG.ships.fishing.turnRate,
+    cannonRange:0,cannonDamage:0,cannonCooldown:999,
+    goldValue:randRange(fishingVesselRng,CONFIG.ships.fishing.goldMin,CONFIG.ships.fishing.goldMax),
+    sailColor:'#efe4c7',hullColor:'#6b4729',flagColor:'#d7c36a',aggroRange:CONFIG.ships.fishing.aggroRange,
+    fishHoldCapacity:cfg.fishHoldCapacity
+  });
+  ship.aiState='fishing';
+  ship.fishingState='searching';
+  ship.fishCargo=0;
+  fishingVessels.push(ship);
+  return true;
+}
+
+const fishingVesselRng=makeRNG((CONFIG.runtime.worldSeed ^ 0x51F15) >>> 0);
+
+function resetFishingVessels(){
+  fishingVessels=[];
+  for(let i=0;i<CONFIG.spawning.fishingVessels.count;i++) spawnFishingVessel();
+}
+
+function resetGame(){
+  const spawn = findClearSpawn(WORLD.size/2, WORLD.size/2, CONFIG.worldGeneration.spawnClearanceDefault);
+  player = new Ship({
+    x:spawn.x, y:spawn.y, type:'player', name:'The Wicked Wench', heading: -Math.PI/2,
+    hull:{length:CONFIG.ships.player.hullLength,width:CONFIG.ships.player.hullWidth}, maxHealth:CONFIG.ships.player.maxHealth, maxSpeed:CONFIG.ships.player.maxSpeed, turnRate:CONFIG.ships.player.turnRate,
+    cannonRange:CONFIG.ships.player.cannonRange, cannonDamage:CONFIG.ships.player.cannonDamage, cannonCooldown:CONFIG.ships.player.cannonCooldown, goldValue:0,
+    sailColor:'#efe6c8', hullColor:'#3d2817', flagColor:'#1a1a1a'
+  });
+  player.turnInput = 0;
+  enemies = [];
+  spawnTimer = CONFIG.runtime.spawnTimerInitialSeconds;
+  usedNames.clear();
+  for(let i=0;i<CONFIG.spawning.initialEnemyCount;i++) spawnEnemy({initial:true});
+  resetFishingVessels();
+  gold = 0; kills = 0;
+  floatingGold = [];
+  cannonballs = [];
+  arrows = [];
+  particles = [];
+  elapsed = 0;
+  wildlifeEnraged = false;
+  for(const c of wildlife){ c.enraged = false; c.ramCooldown = 0; }
+  for(const isl of islands){ if(isl.village){ isl.village.alerted = false; isl.village.alertTimer = 0; } }
+  treasureHunt = null;
+  clearTimeout(mapRevealTimer);
+  document.getElementById('treasurePanel').classList.add('hidden');
+  document.getElementById('mapReveal').classList.add('hidden');
+  document.getElementById('mapReveal').classList.remove('showing');
+  camera.x = player.x - W/2; camera.y = player.y - H/2;
+  updateHUDNumbers();
+}
+
+// ---------------------------------------------------------------------
+// Input
+// ---------------------------------------------------------------------
+const keys = {};
+let mouseScreen = {x:0,y:0};
+let mouseDown = false;
+window.addEventListener('keydown', e=>{
+  keys[e.code]=true;
+  if(e.code==='Space'){ e.preventDefault(); tryFire(); }
+  if(e.code==='KeyE'){ tryInteract(); }
+  if(e.code==='KeyH'){ toggleControlsBar(); }
+});
+window.addEventListener('keyup', e=>{ keys[e.code]=false; });
+canvas.addEventListener('mousemove', e=>{ mouseScreen.x=e.clientX; mouseScreen.y=e.clientY; });
+canvas.addEventListener('mousedown', e=>{
+  if(e.button===0){ mouseDown=true; tryFire(); }
+  else if(e.button===2){ tryInteract(); }
+});
+canvas.addEventListener('mouseup', e=>{ if(e.button===0) mouseDown=false; });
+canvas.addEventListener('contextmenu', e=>e.preventDefault());
+
+function tryFire(){
+  if(gameState!=='playing' || !player || player.state==='sinking') return;
+  const worldMouse = { x: mouseScreen.x+camera.x, y: mouseScreen.y+camera.y };
+  player.fireBroadside(worldMouse.x, worldMouse.y);
+}
+function tryInteract(){
+  if(gameState!=='playing'||!player) return;
+  // plunder check
+  let target=null, bd=CONFIG.interaction.plunderRange;
+  for(const e of [...enemies,...fishingVessels]){
+    if(e.state==='surrendering'){
+      const d = dist(player.x,player.y,e.x,e.y);
+      if(d<bd){ bd=d; target=e; }
+    }
+  }
+  if(target){
+    target.state='removed';
+    const amount = Math.round(target.goldValue*CONFIG.combat.plunderGoldMultiplier);
+    awardGold(amount, target.x, target.y, 'Plundered the '+target.name+'!');
+    kills++;
+    Audio2.plunder();
+    document.getElementById('killValue').textContent = kills;
+    maybeGrantTreasureMap();
+    return;
+  }
+  // treasure dig check
+  if(treasureHunt && dist(player.x,player.y, treasureHunt.markX, treasureHunt.markY) < TREASURE_DIG_RADIUS){
+    digUpTreasure();
+    return;
+  }
+  // repair check
+  const dock = nearestDock(player.x,player.y, CONFIG.combat.dockRepairRange);
+  if(dock && player.health < player.maxHealth){
+    const before = player.health;
+    player.health = Math.min(player.maxHealth, player.health + player.maxHealth*CONFIG.combat.dockRepairFraction);
+    if(player.health>before) showToast('Repairs made at dock. Hull patched up!');
+    updateHUDNumbers();
+  }
+}
+
+// ---------------------------------------------------------------------
+// HUD
+// ---------------------------------------------------------------------
+const healthFillEl = document.getElementById('healthFill');
+const reloadFillEl = document.getElementById('reloadFill');
+const goldValueEl = document.getElementById('goldValue');
+const killValueEl = document.getElementById('killValue');
+const actionPromptEl = document.getElementById('actionPrompt');
+const treasurePanelEl = document.getElementById('treasurePanel');
+const treasureArrowEl = document.getElementById('treasureArrow');
+const treasureDistEl = document.getElementById('treasureDist');
+
+function updateHUDNumbers(){
+  goldValueEl.textContent = gold;
+  killValueEl.textContent = kills;
+}
+function controlsBarVisible(){ return document.getElementById('controlsBar').style.display!=='none'; }
+function toggleControlsBar(){
+  const el = document.getElementById('controlsBar');
+  el.style.display = (el.style.display==='none') ? 'flex':'none';
+}
+document.getElementById('toggleHelp').addEventListener('click', toggleControlsBar);
+document.getElementById('muteBtn').addEventListener('click', function(){
+  Audio2.muted = !Audio2.muted;
+  this.textContent = Audio2.muted ? '🔇':'🔊';
+});
+
+// ---------------------------------------------------------------------
+// Rendering: water
+// ---------------------------------------------------------------------
+let waterTime = 0;
+function drawWater(g){
+  g.fillStyle = '#0b3752';
+  g.fillRect(0,0,W,H);
+  // large soft bands
+  const bandSpacing = 140;
+  g.save();
+  g.globalAlpha = 0.10;
+  for(let i=-1;i<Math.ceil(H/bandSpacing)+2;i++){
+    const y = ((i*bandSpacing + waterTime*18) % (H+bandSpacing)) - bandSpacing;
+    g.fillStyle = i%2===0 ? '#1c6a91':'#0e4a6b';
+    g.fillRect(0,y,W,bandSpacing*0.6);
+  }
+  g.restore();
+
+  // shimmering streaks (parallax with camera for a "wet" feel)
+  g.save();
+  g.strokeStyle='rgba(255,255,255,0.06)';
+  g.lineWidth=2;
+  const spacing = 90;
+  const offX = (-camera.x*0.15 + waterTime*22) % spacing;
+  const offY = (-camera.y*0.15) % spacing;
+  for(let x=-spacing; x<W+spacing; x+=spacing){
+    for(let y=-spacing; y<H+spacing; y+=spacing){
+      const px = x+offX, py=y+offY;
+      const wob = Math.sin((px+py)*0.01 + waterTime*1.3)*6;
+      g.beginPath();
+      g.moveTo(px-14,py+wob);
+      g.quadraticCurveTo(px, py-8+wob, px+14, py+wob);
+      g.stroke();
+    }
+  }
+  g.restore();
+}
+
+function drawSmoothPolygon(g, pts){
+  g.beginPath();
+  const n = pts.length;
+  const midX = (a,b)=> (a.x+b.x)/2, midY=(a,b)=>(a.y+b.y)/2;
+  g.moveTo(midX(pts[n-1],pts[0]), midY(pts[n-1],pts[0]));
+  for(let i=0;i<n;i++){
+    const p = pts[i], next = pts[(i+1)%n];
+    g.quadraticCurveTo(p.x,p.y, midX(p,next), midY(p,next));
+  }
+  g.closePath();
+}
+
+function drawIslands(g){
+  for(const isl of islands){
+    const sx = isl.x-camera.x, sy = isl.y-camera.y;
+    const reach = isl.radius*1.7;
+    if(sx<-reach||sx>W+reach||sy<-reach||sy>H+reach) continue;
+
+    g.save(); g.translate(sx,sy);
+
+    // drop shadow onto the sea, offset toward lower-right for a subtle
+    // sense of light coming from the upper-left
+    g.save(); g.translate(10,14);
+    g.fillStyle='rgba(3,15,22,0.28)';
+    drawSmoothPolygon(g, islandPolygonPoints(isl,1.12));
+    g.fill();
+    g.restore();
+
+    // shallow water halo (soft, fading outward — reef/shoal feel)
+    const haloPts = islandPolygonPoints(isl,1.55);
+    const halo = g.createRadialGradient(0,0,isl.radius*0.6, 0,0,isl.radius*1.55);
+    halo.addColorStop(0,'rgba(151,214,196,0.45)');
+    halo.addColorStop(0.65,'rgba(151,214,196,0.22)');
+    halo.addColorStop(1,'rgba(151,214,196,0)');
+    g.fillStyle = halo;
+    drawSmoothPolygon(g, haloPts);
+    g.fill();
+
+    // wet sand ring
+    g.fillStyle = '#d9c188';
+    drawSmoothPolygon(g, islandPolygonPoints(isl,1.14));
+    g.fill();
+
+    // animated surf line where sea meets sand
+    g.save();
+    g.strokeStyle='rgba(255,255,255,0.55)';
+    g.lineWidth=2.2;
+    g.setLineDash([7,6]);
+    g.lineDashOffset = -waterTime*14;
+    drawSmoothPolygon(g, islandPolygonPoints(isl,1.155));
+    g.stroke();
+    g.restore();
+
+    // dry sand / beach
+    g.fillStyle = '#e6cf9c';
+    drawSmoothPolygon(g, islandPolygonPoints(isl,1.0));
+    g.fill();
+
+    // land mass with a soft directional gradient for volume
+    const landPts = islandPolygonPoints(isl,0.86);
+    const landGrad = g.createRadialGradient(-isl.radius*0.25,-isl.radius*0.28,isl.radius*0.15, 0,0,isl.radius*0.92);
+    landGrad.addColorStop(0,'#7aa653');
+    landGrad.addColorStop(0.55,'#5f8a3f');
+    landGrad.addColorStop(1,'#466b2d');
+    g.fillStyle = landGrad;
+    drawSmoothPolygon(g, landPts);
+    g.fill();
+    g.strokeStyle='rgba(35,50,20,0.35)'; g.lineWidth=1.6;
+    drawSmoothPolygon(g, landPts);
+    g.stroke();
+
+    // interior terrain texture (fixed per-island, not regenerated per frame)
+    g.save();
+    drawSmoothPolygon(g, landPts);
+    g.clip();
+    for(const t of isl.texture){
+      g.fillStyle = t.shade>0.5 ? 'rgba(60,90,35,0.35)' : 'rgba(140,175,90,0.28)';
+      g.beginPath(); g.arc(t.dx,t.dy,t.r,0,TAU); g.fill();
+    }
+    g.restore();
+
+    // rocky outcrops along the shoreline
+    for(const rck of (isl.rocks||[])){
+      g.save(); g.translate(rck.dx,rck.dy); g.rotate(rck.rot); g.scale(rck.s,rck.s);
+      g.fillStyle='rgba(0,0,0,0.2)';
+      g.beginPath(); g.ellipse(1,2,9,6,0,0,TAU); g.fill();
+      g.fillStyle='#8a8478';
+      g.beginPath();
+      g.moveTo(-8,3); g.lineTo(-4,-6); g.lineTo(3,-7); g.lineTo(8,1); g.lineTo(4,5); g.lineTo(-3,6);
+      g.closePath(); g.fill();
+      g.fillStyle='#a8a293';
+      g.beginPath(); g.moveTo(-4,-6); g.lineTo(3,-7); g.lineTo(2,-2); g.lineTo(-3,-1); g.closePath(); g.fill();
+      g.restore();
+    }
+
+    // palm trees, back-to-front by y for simple depth ordering
+    const treesSorted = isl.trees.slice().sort((a,b)=>a.dy-b.dy);
+    const frondShades = ['#2e5620','#355c22','#457a2e','#3f6b28'];
+    for(const t of treesSorted){
+      // deterministic per-tree lean from a position hash — cosmetic only,
+      // so it never touches the seeded world-gen `rng` stream (see hash01)
+      const lean = (hash01(t.dx,t.dy)-0.5)*14;
+      g.save(); g.translate(t.dx,t.dy); g.scale(t.s,t.s);
+
+      const crownX = lean, crownY = -15;
+
+      // ground shadow, offset opposite the lean to sell a tall angled trunk
+      g.fillStyle='rgba(0,0,0,0.2)';
+      g.beginPath(); g.ellipse(2.5-lean*0.4,3,7,3.4,0,0,TAU); g.fill();
+
+      // curved, leaning trunk with a few texture rings
+      g.strokeStyle='#8a6a3c'; g.lineWidth=2.4; g.lineCap='round';
+      g.beginPath(); g.moveTo(0,7); g.quadraticCurveTo(lean*0.5,-4, crownX,crownY); g.stroke();
+      g.strokeStyle='rgba(60,40,15,0.5)'; g.lineWidth=1;
+      const trunkAngle = Math.atan2(crownY-7, crownX-0) + Math.PI/2;
+      for(let n=1;n<=3;n++){
+        const tt=n/4, px=lerp(0,crownX,tt), py=lerp(7,crownY,tt);
+        g.beginPath();
+        g.moveTo(px-Math.cos(trunkAngle)*2, py-Math.sin(trunkAngle)*2);
+        g.lineTo(px+Math.cos(trunkAngle)*2, py+Math.sin(trunkAngle)*2);
+        g.stroke();
+      }
+
+      // fronds, fanning up and out from the crown, drooping at the tips
+      const frondCount = 7;
+      for(let i=0;i<frondCount;i++){
+        const jitter = hash01(t.dx+i*13.7, t.dy+i*4.3);
+        const angleDeg = 197 + (i/(frondCount-1))*146 + (jitter-0.5)*10;
+        const a = angleDeg*Math.PI/180;
+        const len = 11*(0.85+jitter*0.35);
+        const dirX = Math.cos(a), dirY = Math.sin(a);
+        const midX = crownX+dirX*len*0.5, midY = crownY+dirY*len*0.5;
+        const endX = crownX+dirX*len, endY = crownY+dirY*len+3.5;
+        g.strokeStyle = frondShades[i%frondShades.length];
+        g.lineWidth = 2.1; g.lineCap='round';
+        g.beginPath(); g.moveTo(crownX,crownY); g.quadraticCurveTo(midX,midY,endX,endY); g.stroke();
+      }
+
+      // a couple of coconuts tucked under the crown
+      g.fillStyle='#4a3218';
+      g.beginPath(); g.arc(crownX-2,crownY+3.5,1.5,0,TAU); g.fill();
+      g.beginPath(); g.arc(crownX+2,crownY+4,1.5,0,TAU); g.fill();
+      g.restore();
+    }
+
+    // a small fishing village, if this island has one — huts, tents and the
+    // campfire are depth-sorted together the same way the trees are, so
+    // nearby pieces overlap in a sensible order
+    if(isl.village){
+      const v = isl.village;
+      const items = [];
+      for(const h of v.huts) items.push({type:'hut', o:h, dy:h.dy});
+      for(const tt of v.tents) items.push({type:'tent', o:tt, dy:tt.dy});
+      items.push({type:'campfire', o:v.campfire, dy:v.campfire.dy});
+      items.sort((a,b)=>a.dy-b.dy);
+
+      for(const it of items){
+        if(it.type==='hut'){
+          const h = it.o;
+          g.save(); g.translate(h.dx,h.dy); g.scale(h.s,h.s);
+
+          // Three-quarter/isometric-style hut:
+          // a circular footprint is represented as a compressed ellipse.
+          // The wall is a short cylinder, while the roof is a curved cone
+          // whose eave follows that same projected circular footprint.
+          const wallRx = 10.5, wallRy = 5.8;
+          const wallTopY = -2.5, wallBottomY = 8.5;
+          const roofRx = 14.5, roofRy = 7.0;
+          const roofEaveY = -2.0, roofApexY = -17.5;
+
+          // soft cast shadow, wider than the projected footprint
+          g.fillStyle='rgba(0,0,0,0.22)';
+          g.beginPath(); g.ellipse(2.5,9.5,15.5,7.0,0,0,TAU); g.fill();
+
+          // cylindrical wall: back/top ellipse, curved sides, and front/base
+          // ellipse. The front half is kept visible so the circular footprint
+          // reads even at this small sprite scale.
+          const wallGrad = g.createLinearGradient(-wallRx,0,wallRx,0);
+          wallGrad.addColorStop(0,'#a87b50');
+          wallGrad.addColorStop(0.45,'#d1aa73');
+          wallGrad.addColorStop(1,'#93683f');
+
+          g.fillStyle=wallGrad;
+          g.beginPath();
+          g.moveTo(-wallRx,wallTopY);
+          g.quadraticCurveTo(-wallRx-0.4,2.5,-wallRx,wallBottomY);
+          g.quadraticCurveTo(0,wallBottomY+wallRy,wallRx,wallBottomY);
+          g.quadraticCurveTo(wallRx+0.4,2.5,wallRx,wallTopY);
+          g.ellipse(0,wallTopY,wallRx,wallRy,0,Math.PI,TAU);
+          g.closePath();
+          g.fill();
+
+          // vertical timber/plank rhythm follows the cylindrical body
+          g.strokeStyle='rgba(70,43,24,0.20)'; g.lineWidth=0.65;
+          for(let px=-8;px<=8;px+=4){
+            const side=Math.sqrt(Math.max(0,1-(px/wallRx)*(px/wallRx)));
+            const top=wallTopY+wallRy*0.45*side;
+            g.beginPath(); g.moveTo(px,top); g.lineTo(px,wallBottomY-0.3); g.stroke();
+          }
+
+          // dark front/base ellipse gives the hut a grounded circular rim
+          g.fillStyle='rgba(70,43,24,0.16)';
+          g.beginPath(); g.ellipse(0,wallBottomY,wallRx,wallRy*0.72,0,0,Math.PI); g.fill();
+          g.strokeStyle='rgba(55,34,20,0.30)'; g.lineWidth=0.9;
+          g.beginPath(); g.ellipse(0,wallBottomY,wallRx,wallRy*0.72,0,0,Math.PI); g.stroke();
+
+          // camera-facing doorway, anchored to the front wall rather than a
+          // flat rectangle floating in the old square footprint
+          g.fillStyle='#52381f';
+          g.beginPath();
+          g.moveTo(-3.0,wallBottomY);
+          g.lineTo(-2.8,2.9);
+          g.quadraticCurveTo(0,-0.2,2.8,2.9);
+          g.lineTo(3.0,wallBottomY);
+          g.closePath(); g.fill();
+          g.strokeStyle='rgba(0,0,0,0.30)'; g.lineWidth=0.65; g.stroke();
+          g.fillStyle='rgba(0,0,0,0.24)';
+          g.beginPath(); g.ellipse(0,wallBottomY+0.4,3.4,1.0,0,0,TAU); g.fill();
+
+          // two small windows curve with the front wall
+          g.fillStyle='rgba(54,78,91,0.62)';
+          g.beginPath(); g.ellipse(-7.0,1.8,2.0,2.3,0,0,TAU); g.fill();
+          g.beginPath(); g.ellipse(7.0,1.8,2.0,2.3,0,0,TAU); g.fill();
+          g.strokeStyle='rgba(255,255,255,0.14)'; g.lineWidth=0.6;
+          g.beginPath(); g.moveTo(-7.0,0.4); g.lineTo(-7.0,3.1); g.moveTo(7.0,0.4); g.lineTo(7.0,3.1); g.stroke();
+
+          // conical thatch: a rounded cone from a single apex to the
+          // projected circular eave, not a diamond. Layered curved bands
+          // reinforce the three-dimensional slope.
+          const roofGrad = g.createLinearGradient(0,roofApexY,0,roofEaveY+roofRy);
+          roofGrad.addColorStop(0,'#e1bf79');
+          roofGrad.addColorStop(0.5,h.roofColor);
+          roofGrad.addColorStop(1,'#6f432b');
+
+          g.fillStyle=roofGrad;
+          g.beginPath();
+          g.moveTo(0,roofApexY);
+          g.quadraticCurveTo(-4.5,roofApexY+5.0,-roofRx,roofEaveY);
+          g.quadraticCurveTo(-roofRx,roofEaveY+roofRy,0,roofEaveY+roofRy);
+          g.quadraticCurveTo(roofRx,roofEaveY+roofRy,roofRx,roofEaveY);
+          g.quadraticCurveTo(4.5,roofApexY+5.0,0,roofApexY);
+          g.closePath(); g.fill();
+
+          // back half of the circular eave is subtly darkened, then the
+          // front lip is drawn as a curved band over the wall.
+          g.strokeStyle='rgba(62,38,21,0.32)'; g.lineWidth=0.9;
+          g.beginPath();
+          g.ellipse(0,roofEaveY,roofRx,roofRy,0,Math.PI,TAU);
+          g.stroke();
+
+          g.fillStyle='rgba(72,43,24,0.18)';
+          g.beginPath();
+          g.ellipse(0,roofEaveY,roofRx,roofRy,0,0,Math.PI);
+          g.fill();
+
+          // curved thatch tiers, each following a smaller projected circle
+          // higher up the cone
+          const tiers = [
+            { y:-5.0, rx:11.2, ry:4.5 },
+            { y:-9.0, rx:7.7, ry:3.2 },
+            { y:-12.5, rx:4.5, ry:2.1 }
+          ];
+          for(const tier of tiers){
+            g.strokeStyle='rgba(79,50,25,0.38)'; g.lineWidth=1.05;
+            g.beginPath();
+            g.ellipse(0,tier.y,tier.rx,tier.ry,0,0,Math.PI);
+            g.stroke();
+            g.strokeStyle='rgba(255,231,164,0.22)'; g.lineWidth=0.65;
+            g.beginPath();
+            g.ellipse(0,tier.y-0.55,tier.rx*0.93,tier.ry*0.75,0,0,Math.PI);
+            g.stroke();
+          }
+
+          // radial thatch strokes run down the slope from apex to eave
+          g.strokeStyle='rgba(92,59,28,0.26)'; g.lineWidth=0.65;
+          for(let i=-5;i<=5;i++){
+            const u=i/5;
+            const ex=u*roofRx;
+            const ey=roofEaveY + roofRy*Math.sqrt(Math.max(0,1-u*u));
+            g.beginPath();
+            g.moveTo(u*2.0,roofApexY+1.2);
+            g.quadraticCurveTo(u*7.0,roofApexY+8,ex,ey-0.5);
+            g.stroke();
+          }
+
+          // apex cap/highlight
+          g.fillStyle='#6f432b';
+          g.beginPath(); g.arc(0,roofApexY+0.8,1.6,0,TAU); g.fill();
+          g.strokeStyle='rgba(255,238,184,0.28)'; g.lineWidth=0.8;
+          g.beginPath(); g.moveTo(-0.8,roofApexY+0.2); g.lineTo(0.5,roofApexY+1.4); g.stroke();
+
+          g.restore();
+
+          if(v.alerted){
+            const outLen = Math.hypot(h.dx,h.dy) || 1;
+            const ox = h.dx/outLen, oy = h.dy/outLen;
+            const vx = h.dx + ox*20, vy = h.dy + oy*20;
+            g.save(); g.translate(vx,vy);
+            // shadow
+            g.fillStyle='rgba(0,0,0,0.25)';
+            g.beginPath(); g.ellipse(1,2,6,3.2,0,0,TAU); g.fill();
+            // legs
+            g.strokeStyle='#3d2817'; g.lineWidth=2.2; g.lineCap='round';
+            g.beginPath(); g.moveTo(-1.5,5); g.lineTo(-2.5,9); g.moveTo(1.5,5); g.lineTo(2.5,9); g.stroke();
+            // tunic/body
+            g.strokeStyle='#8a3a2c'; g.lineWidth=3.4; g.lineCap='round';
+            g.beginPath(); g.moveTo(0,-2); g.lineTo(0,5.5); g.stroke();
+            // head + hair
+            g.fillStyle='#c98a5c';
+            g.beginPath(); g.arc(0,-6,4,0,TAU); g.fill();
+            g.fillStyle='#5a3f22';
+            g.beginPath(); g.arc(0,-7.6,4.1,Math.PI,TAU); g.fill();
+            // drawn bow
+            g.strokeStyle='#5a3f22'; g.lineWidth=1.6;
+            g.beginPath(); g.arc(3,0,7,-0.9,0.9); g.stroke();
+            g.strokeStyle='rgba(255,255,255,0.55)'; g.lineWidth=0.8;
+            g.beginPath();
+            g.moveTo(3+7*Math.cos(-0.9), 7*Math.sin(-0.9));
+            g.lineTo(3+7*Math.cos(0.9), 7*Math.sin(0.9));
+            g.stroke();
+            // nocked arrow
+            g.strokeStyle='#3d2817'; g.lineWidth=1.4;
+            g.beginPath(); g.moveTo(-2,0); g.lineTo(9,0); g.stroke();
+            g.restore();
+          }
+        } else if(it.type==='tent'){
+          const tnt = it.o;
+          g.save(); g.translate(tnt.dx,tnt.dy); g.rotate(tnt.rot); g.scale(tnt.s,tnt.s);
+          // ground shadow
+          g.fillStyle='rgba(0,0,0,0.2)';
+          g.beginPath(); g.ellipse(1.5,2.5,11,6.5,0,0,TAU); g.fill();
+          // canvas body — a stretched diamond, like the hut's roof but
+          // lower and longer, with a ridge-line fold and a shaded half
+          const bodyGrad = g.createLinearGradient(-9,0,9,0);
+          bodyGrad.addColorStop(0, tnt.color);
+          bodyGrad.addColorStop(1, 'rgba(0,0,0,0.22)');
+          g.beginPath();
+          g.moveTo(0,-8); g.lineTo(9,0); g.lineTo(0,8); g.lineTo(-9,0);
+          g.closePath();
+          g.fillStyle = tnt.color; g.fill();
+          g.fillStyle = bodyGrad; g.fill();
+          g.strokeStyle='rgba(0,0,0,0.3)'; g.lineWidth=0.9; g.stroke();
+          g.strokeStyle='rgba(0,0,0,0.2)'; g.lineWidth=0.7;
+          g.beginPath(); g.moveTo(0,-8); g.lineTo(0,8); g.stroke();
+          // dark triangular entrance flap at one end
+          g.fillStyle='rgba(30,22,14,0.55)';
+          g.beginPath(); g.moveTo(-9,0); g.lineTo(-4,-3); g.lineTo(-4,3); g.closePath(); g.fill();
+          // support poles poking past the peaks
+          g.strokeStyle='#5a4a30'; g.lineWidth=1.3;
+          g.beginPath(); g.moveTo(0,-8); g.lineTo(0,-10.5); g.moveTo(0,8); g.lineTo(0,10); g.stroke();
+          g.restore();
+        } else {
+          // campfire — the village's gathering point
+          const cf = it.o;
+          const flicker = 0.75 + 0.25*Math.sin(waterTime*9 + hash01(isl.x+cf.dx, isl.y+cf.dy)*TAU);
+          g.save(); g.translate(cf.dx,cf.dy);
+          // warm glow on the ground
+          g.globalAlpha = 0.5*flicker;
+          const glow = g.createRadialGradient(0,0,0,0,0,22);
+          glow.addColorStop(0,'rgba(255,170,60,0.55)');
+          glow.addColorStop(1,'rgba(255,170,60,0)');
+          g.fillStyle = glow;
+          g.beginPath(); g.arc(0,0,22,0,TAU); g.fill();
+          g.globalAlpha = 1;
+          // ring of stones
+          g.fillStyle='#7a7468';
+          for(let i=0;i<8;i++){
+            const a = (i/8)*TAU;
+            g.beginPath(); g.arc(Math.cos(a)*7,Math.sin(a)*7*0.75,1.6,0,TAU); g.fill();
+          }
+          // crossed logs
+          g.strokeStyle='#4a3218'; g.lineWidth=2; g.lineCap='round';
+          g.beginPath(); g.moveTo(-4,2); g.lineTo(4,-1.5); g.moveTo(-3,-1.5); g.lineTo(4,2); g.stroke();
+          // flame, flickering
+          g.scale(flicker,flicker);
+          g.fillStyle='#c0361f';
+          g.beginPath(); g.moveTo(0,2); g.quadraticCurveTo(5,-2,0,-9); g.quadraticCurveTo(-5,-2,0,2); g.closePath(); g.fill();
+          g.fillStyle='#ff9c33';
+          g.beginPath(); g.moveTo(0,1.5); g.quadraticCurveTo(3.2,-1.5,0,-6.5); g.quadraticCurveTo(-3.2,-1.5,0,1.5); g.closePath(); g.fill();
+          g.fillStyle='#ffe27a';
+          g.beginPath(); g.moveTo(0,1); g.quadraticCurveTo(1.6,-1.2,0,-4); g.quadraticCurveTo(-1.6,-1.2,0,1); g.closePath(); g.fill();
+          g.restore();
+        }
+      }
+    }
+
+    g.restore();
+  }
+}
+
+function drawDocks(g){
+  for(const d of docks){
+    const sx1 = d.x-camera.x, sy1=d.y-camera.y, sx2=d.ex-camera.x, sy2=d.ey-camera.y;
+    if(Math.max(sx1,sx2)<-200||Math.min(sx1,sx2)>W+200||Math.max(sy1,sy2)<-200||Math.min(sy1,sy2)>H+200) continue;
+    g.save();
+    const midx=(sx1+sx2)/2, midy=(sy1+sy2)/2;
+    g.translate(midx,midy); g.rotate(d.angle);
+    const len = d.length;
+    // shadow
+    g.fillStyle='rgba(0,0,0,0.2)';
+    g.fillRect(-len/2+2,-16+3, len, 32);
+    // planks
+    g.fillStyle='#8a6338';
+    g.fillRect(-len/2,-15, len, 30);
+    g.strokeStyle='rgba(0,0,0,0.25)'; g.lineWidth=1;
+    for(let i=-len/2; i<len/2; i+=14){ g.beginPath(); g.moveTo(i,-15); g.lineTo(i,15); g.stroke(); }
+    g.strokeRect(-len/2,-15,len,30);
+    // posts
+    g.fillStyle='#5a3f22';
+    for(let i=-len/2+6;i<len/2;i+=34){
+      g.beginPath(); g.arc(i,-15,4,0,TAU); g.fill();
+      g.beginPath(); g.arc(i,15,4,0,TAU); g.fill();
+    }
+    g.restore();
+  }
+}
+
+function drawParticles(g){
+  for(const p of particles){
+    const sx=p.x-camera.x, sy=p.y-camera.y-(p.z||0);
+    if(sx<-50||sx>W+50||sy<-50||sy>H+50) continue;
+    g.save();
+    g.globalAlpha = clamp(p.life*1.6,0,1);
+    g.fillStyle = p.color;
+    if(p.kind==='sinkingDebris') {
+      g.translate(sx,sy);
+      g.rotate(p.rot||0);
+      if(p.debrisShape==='crate') {
+        const w=p.w||8, h=Math.max(4,p.h||6);
+        g.fillRect(-w*0.5,-h*0.5,w,h);
+        g.strokeStyle='rgba(42,28,17,0.65)'; g.lineWidth=0.8;
+        g.strokeRect(-w*0.5,-h*0.5,w,h);
+        g.beginPath(); g.moveTo(-w*0.35,-h*0.35); g.lineTo(w*0.35,h*0.35); g.moveTo(w*0.35,-h*0.35); g.lineTo(-w*0.35,h*0.35); g.stroke();
+      } else if(p.debrisShape==='barrel') {
+        const r=Math.max(2,p.w*0.45||2.5), hh=Math.max(4,p.h*1.5||5);
+        g.beginPath(); g.ellipse(0,0,r,hh*0.5,0,0,TAU); g.fill();
+        g.strokeStyle='rgba(42,28,17,0.65)'; g.lineWidth=0.8;
+        g.beginPath(); g.ellipse(0,-hh*0.20,r*0.92,hh*0.20,0,0,TAU); g.stroke();
+        g.beginPath(); g.ellipse(0,hh*0.20,r*0.92,hh*0.20,0,0,TAU); g.stroke();
+      } else if(p.debrisShape==='cannon') {
+        const r=p.w||4;
+        g.beginPath(); g.arc(0,0,r,0,TAU); g.fill();
+        g.fillStyle='rgba(120,120,120,0.35)'; g.beginPath(); g.arc(-r*0.25,-r*0.25,r*0.32,0,TAU); g.fill();
+      } else {
+        g.fillRect(-(p.w||6)*0.5, -(p.h||2)*0.5, p.w||6, p.h||2);
+      }
+    } else if(p.kind==='fishingUnload') {
+      g.translate(sx,sy);
+      g.rotate(p.rot||0);
+      const w=p.w||6, h=p.h||4;
+      g.fillStyle=p.color; g.fillRect(-w*0.5,-h*0.5,w,h);
+      g.strokeStyle='rgba(42,28,17,0.58)'; g.lineWidth=0.7; g.strokeRect(-w*0.5,-h*0.5,w,h);
+    } else {
+      g.beginPath(); g.arc(sx,sy, Math.max(0.5,p.r), 0, TAU); g.fill();
+    }
+    g.restore();
+  }
+}
+
+function drawTreasureMarker(g){
+  if(!treasureHunt) return;
+  const sx = treasureHunt.markX-camera.x, sy = treasureHunt.markY-camera.y;
+  if(sx<-60||sx>W+60||sy<-60||sy>H+60) return;
+  const pulse = 0.6+0.4*Math.sin(treasureHunt.pulseT*3);
+  g.save();
+  g.translate(sx,sy);
+  g.globalAlpha = 0.35*pulse;
+  const grad = g.createRadialGradient(0,0,0,0,0,42);
+  grad.addColorStop(0,'rgba(244,216,118,0.9)');
+  grad.addColorStop(1,'rgba(244,216,118,0)');
+  g.fillStyle = grad;
+  g.beginPath(); g.arc(0,0,42,0,TAU); g.fill();
+  g.globalAlpha = 1;
+  const s = 10;
+  g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 6; g.lineCap='round';
+  g.beginPath(); g.moveTo(-s,-s); g.lineTo(s,s); g.moveTo(s,-s); g.lineTo(-s,s); g.stroke();
+  g.strokeStyle = '#7a1f1f'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(-s,-s); g.lineTo(s,s); g.moveTo(s,-s); g.lineTo(-s,s); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(-s,-s); g.lineTo(s,s); g.moveTo(s,-s); g.lineTo(-s,s); g.stroke();
+  g.restore();
+}
+
+function drawCannonballs(g){
+  for(const cb of cannonballs){
+    const sx=cb.x-camera.x, sy=cb.y-camera.y;
+    // trail
+    g.save();
+    for(let i=0;i<cb.trail.length;i++){
+      const tp = cb.trail[i];
+      g.globalAlpha = (i/cb.trail.length)*0.4;
+      g.fillStyle='#222';
+      g.beginPath(); g.arc(tp.x-camera.x, tp.y-camera.y, cb.r*0.6,0,TAU); g.fill();
+    }
+    g.restore();
+    g.save();
+    g.fillStyle='rgba(0,0,0,0.3)';
+    g.beginPath(); g.arc(sx+2,sy+2,cb.r,0,TAU); g.fill();
+    g.fillStyle='#181818';
+    g.beginPath(); g.arc(sx,sy,cb.r,0,TAU); g.fill();
+    g.fillStyle='rgba(255,255,255,0.3)';
+    g.beginPath(); g.arc(sx-1.3,sy-1.3,cb.r*0.35,0,TAU); g.fill();
+    g.restore();
+  }
+}
+
+function drawFloatingGold(g,dt){
+  for(let i=floatingGold.length-1;i>=0;i--){
+    const fg = floatingGold[i];
+    fg.life -= dt;
+    const sx=fg.x-camera.x, sy=fg.y-camera.y - (1-fg.life)*30;
+    g.save();
+    g.globalAlpha = clamp(fg.life,0,1);
+    g.font='bold 16px var(--font-body)';
+    g.fillStyle='#f4d876'; g.textAlign='center';
+    g.strokeStyle='rgba(0,0,0,0.6)'; g.lineWidth=3;
+    g.strokeText('+'+fg.amount+'g', sx, sy);
+    g.fillText('+'+fg.amount+'g', sx, sy);
+    g.restore();
+    if(fg.life<=0) floatingGold.splice(i,1);
+  }
+}
+
+// ---------------------------------------------------------------------
+// Minimap
+// ---------------------------------------------------------------------
+const miniCanvas = document.getElementById('minimap');
+const miniCtx = miniCanvas.getContext('2d');
+function drawMinimap(){
+  const s = miniCanvas.width;
+  miniCtx.clearRect(0,0,s,s);
+  miniCtx.fillStyle='rgba(9,40,60,0.9)';
+  miniCtx.fillRect(0,0,s,s);
+  const scale = s/WORLD.size;
+  miniCtx.fillStyle='#dcc389';
+  for(const isl of islands){
+    miniCtx.beginPath();
+    miniCtx.arc(isl.x*scale, isl.y*scale, Math.max(2,isl.radius*scale*0.8), 0, TAU);
+    miniCtx.fill();
+  }
+  for(const e of enemies){
+    if(!e.alive) continue;
+    miniCtx.fillStyle = e.type==='warship' ? '#e0522f' : '#f2d34a';
+    miniCtx.beginPath(); miniCtx.arc(e.x*scale,e.y*scale, 2.6, 0, TAU); miniCtx.fill();
+  }
+  for(const f of fishingVessels){
+    if(!f.alive) continue;
+    miniCtx.fillStyle='#77c6d1';
+    miniCtx.beginPath(); miniCtx.arc(f.x*scale,f.y*scale, 2.2, 0, TAU); miniCtx.fill();
+  }
+  if(player){
+    miniCtx.fillStyle='#ffffff';
+    miniCtx.beginPath(); miniCtx.arc(player.x*scale, player.y*scale, 3.4, 0, TAU); miniCtx.fill();
+  }
+  if(treasureHunt){
+    const tx = treasureHunt.markX*scale, ty = treasureHunt.markY*scale;
+    const pulse = 0.6+0.4*Math.sin(treasureHunt.pulseT*4);
+    miniCtx.strokeStyle = 'rgba(244,216,118,'+pulse+')';
+    miniCtx.lineWidth = 2;
+    miniCtx.beginPath();
+    miniCtx.moveTo(tx-4,ty-4); miniCtx.lineTo(tx+4,ty+4);
+    miniCtx.moveTo(tx+4,ty-4); miniCtx.lineTo(tx-4,ty+4);
+    miniCtx.stroke();
+  }
+  // viewport rect
+  miniCtx.strokeStyle='rgba(255,255,255,0.6)'; miniCtx.lineWidth=1;
+  miniCtx.strokeRect(camera.x*scale, camera.y*scale, W*scale, H*scale);
+  // wind arrow
+  miniCtx.save();
+  miniCtx.translate(s-18,18);
+  miniCtx.rotate(wind.angle);
+  miniCtx.strokeStyle='#9fd3ff'; miniCtx.lineWidth=2;
+  miniCtx.beginPath(); miniCtx.moveTo(-7,0); miniCtx.lineTo(7,0); miniCtx.stroke();
+  miniCtx.beginPath(); miniCtx.moveTo(7,0); miniCtx.lineTo(3,-3); miniCtx.moveTo(7,0); miniCtx.lineTo(3,3); miniCtx.stroke();
+  miniCtx.restore();
+}
+
+// ---------------------------------------------------------------------
+// Main loop
+// ---------------------------------------------------------------------
+let lastTime = performance.now();
+let spawnTimer = CONFIG.runtime.spawnTimerInitialSeconds;
+
+function updateActionPrompt(){
+  if(!player || gameState!=='playing'){ actionPromptEl.style.display='none'; return; }
+  let target=null, bd=CONFIG.interaction.plunderRange;
+  for(const e of [...enemies,...fishingVessels]){
+    if(e.state==='surrendering'){
+      const d = dist(player.x,player.y,e.x,e.y);
+      if(d<bd){ bd=d; target=e; }
+    }
+  }
+  if(target){
+    actionPromptEl.textContent = 'Press E to plunder the '+target.name;
+    actionPromptEl.style.display='block';
+    return;
+  }
+  if(treasureHunt && dist(player.x,player.y, treasureHunt.markX, treasureHunt.markY) < TREASURE_DIG_RADIUS){
+    actionPromptEl.textContent = 'Press E to dig up the buried treasure!';
+    actionPromptEl.style.display='block';
+    return;
+  }
+  const dock = nearestDock(player.x,player.y,CONFIG.combat.dockRepairRange);
+  if(dock && player.health<player.maxHealth){
+    actionPromptEl.textContent = 'Press E to repair at the dock';
+    actionPromptEl.style.display='block';
+    return;
+  }
+  actionPromptEl.style.display='none';
+}
+
+function endGame(){
+  gameState='ended';
+  document.getElementById('endTitle').textContent = 'Your Ship Has Sunk';
+  document.getElementById('endFlavor').textContent = 'The sea claims another pirate... but the legend of your plunder lives on.';
+  document.getElementById('finalStats').textContent = `Doubloons earned: ${gold}   •   Ships plundered: ${kills}   •   Time at sea: ${Math.floor(elapsed)}s`;
+  document.getElementById('endOverlay').classList.remove('hidden');
+}
+
+function frame(now){
+  const dt = Math.min(CONFIG.runtime.maxDeltaSeconds, (now-lastTime)/1000);
+  lastTime = now;
+  requestAnimationFrame(frame);
+
+  waterTime += dt;
+  updateWildlife(dt);
+  updateVillages(dt);
+
+  if(gameState==='playing'){
+    elapsed += dt;
+    updateWind(dt);
+
+    // player input
+    player.turnInput = 0;
+    if(keys['KeyA']||keys['ArrowLeft']) player.turnInput -= 1;
+    if(keys['KeyD']||keys['ArrowRight']) player.turnInput += 1;
+    if(keys['KeyW']||keys['ArrowUp']) player.throttle = 1;
+    else if(keys['KeyS']||keys['ArrowDown']) player.throttle = CONFIG.runtime.playerReverseThrottle;
+    else player.throttle = 0;
+
+    player.update(dt, {player});
+    for(const e of enemies) e.update(dt, {player});
+    for(const f of fishingVessels) f.update(dt, {player});
+
+    updateCannonballs(dt);
+    updateArrows(dt);
+    updateParticles(dt);
+    updateTreasureHunt(dt);
+
+    if(treasureHunt){
+      const dx = treasureHunt.markX-player.x, dy = treasureHunt.markY-player.y;
+      treasureArrowEl.style.transform = 'rotate('+(Math.atan2(dy,dx)*180/Math.PI)+'deg)';
+      treasureDistEl.textContent = Math.round(Math.hypot(dx,dy))+' units';
+      treasurePanelEl.classList.remove('hidden');
+    } else {
+      treasurePanelEl.classList.add('hidden');
+    }
+
+    // cleanup removed enemies periodically
+    enemies = enemies.filter(e=> !(e.state==='removed'));
+    fishingVessels = fishingVessels.filter(f => !(f.state==='removed'));
+    if(fishingVessels.length < CONFIG.spawning.fishingVessels.count){
+      while(fishingVessels.length < CONFIG.spawning.fishingVessels.count) {
+        if(!spawnFishingVessel()) break;
+      }
+    }
+
+    spawnTimer -= dt;
+    if(spawnTimer<=0){ spawnEnemy({initial:false}); spawnTimer = randRange(rng,CONFIG.spawning.enemySpawnIntervalMin,CONFIG.spawning.enemySpawnIntervalMax); }
+
+    // camera follow with slight lead
+    const targetCamX = player.x - W/2 + Math.cos(player.heading)*CONFIG.runtime.cameraFollowLeadDistance;
+    const targetCamY = player.y - H/2 + Math.sin(player.heading)*CONFIG.runtime.cameraFollowLeadDistance;
+    camera.x = lerp(camera.x, targetCamX, Math.min(1,dt*CONFIG.runtime.cameraFollowSmoothing));
+    camera.y = lerp(camera.y, targetCamY, Math.min(1,dt*CONFIG.runtime.cameraFollowSmoothing));
+
+    // HUD
+    healthFillEl.style.width = clamp(player.health/player.maxHealth*100,0,100)+'%';
+    reloadFillEl.style.width = clamp((1-player.cannonCooldown/player.cannonCooldownMax)*100,0,100)+'%';
+    updateActionPrompt();
+
+    if(player.state==='removed'){
+      endGame();
+    }
+  } else {
+    updateParticles(dt);
+  }
+
+  // ---- render ----
+  ctx.clearRect(0,0,W,H);
+  drawWater(ctx);
+  drawWildlife(ctx);
+  drawIslands(ctx);
+  drawDocks(ctx);
+  drawTreasureMarker(ctx);
+  drawParticles(ctx);
+  drawCannonballs(ctx);
+  drawArrows(ctx);
+
+  if(gameState==='playing' || gameState==='ended'){
+    const drawable = allShips().filter(s=>s.state!=='removed').sort((a,b)=> a.y-b.y);
+    for(const s of drawable) s.draw(ctx, camera);
+    drawFloatingGold(ctx, gameState==='playing'?dt:0);
+    drawMinimap();
+  }
+}
+
+document.getElementById('startBtn').addEventListener('click', ()=>{
+  Audio2.init();
+  document.getElementById('startOverlay').classList.add('hidden');
+  resetGame();
+  gameState='playing';
+});
+document.getElementById('restartBtn').addEventListener('click', ()=>{
+  document.getElementById('endOverlay').classList.add('hidden');
+  resetGame();
+  gameState='playing';
+});
+
+// idle camera drift on start screen
+camera.x = WORLD.size/2 - W/2; camera.y = WORLD.size/2 - H/2;
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

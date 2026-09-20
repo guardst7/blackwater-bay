@@ -1,0 +1,15 @@
+# Node
+node_modules/
+
+# Test output
+navigation-test-results.txt
+navigation-test-results.json
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Generated archives
+*.tar.gz

@@ -1,0 +1,208 @@
+# Blackwater Bay — Ship Navigation Mechanics
+
+## Status
+
+**Navigation milestones are implemented incrementally.**
+
+This build is a corrective revision of Milestone 1 after playtesting exposed two defects: route planning was unnecessarily expensive during active movement, and failed route planning could fall back to direct steering into an island. Those defects are addressed here.
+
+As of this build:
+
+- **Milestone 1 — Shared island-aware patrol routing: COMPLETE**
+- Milestone 2 — Patrol naturalness/regression tuning: NOT STARTED
+- Milestone 3 — Merchant/warship combat-state integration: NOT STARTED
+- Milestone 4 — Fishing-vessel navigation integration: NOT STARTED
+- Milestone 5 — Stuck detection and recovery: NOT STARTED
+- Milestone 6 — Full navigation stress/regression suite: NOT STARTED
+
+This document describes the intended navigation architecture. `Blackwater_Bay.html` remains the runtime source of truth.
+
+## 1. Problem being solved
+
+The original AI chooses a waypoint and steers directly toward it. Island collision then pushes a ship back out of land, but the AI continues steering toward the same target. There was no dedicated route-planning layer that intentionally selected a path around an island.
+
+The navigation work must solve that without replacing the existing ship movement, turn physics, collision, patrol, combat, or fishing state machines.
+
+## 2. Architectural rule
+
+Navigation is a **target-to-route translator**, not a replacement for ship physics.
+
+```text
+AI state chooses destination
+        ↓
+Navigation plans zero or more safe intermediate points
+        ↓
+Existing Ship.steerToward() follows the next point
+        ↓
+Existing Ship.update() applies movement/turning/wind
+        ↓
+Existing islandCollision() remains the final land-collision authority
+```
+
+The navigation layer must never teleport ships, directly change velocity to force a route, or bypass `islandCollision()`.
+
+## 3. Direct-route-first rule
+
+Every navigation request first tests the straight segment from the ship's current position to the destination.
+
+If that segment is clear of all islands using the ship's physical hit radius plus a small safety margin, the route is exactly:
+
+```text
+ship → destination
+```
+
+No unnecessary path points are introduced. This is the main safeguard against making ordinary open-water patrol look artificial.
+
+## 4. Island clearance
+
+Navigation uses the existing coastline model through `radiusAt(island, theta)`.
+
+For a ship, the protected radius is approximately:
+
+```text
+ship.hitRadius + navigation.clearancePadding
+```
+
+The route planner samples candidate segments against the actual irregular coastline rather than using only island center circles.
+
+The existing `islandCollision()` helper remains unchanged and remains authoritative for actual physical collision.
+
+## 5. Patrol route planning
+
+When a patrol destination is blocked by one or more islands:
+
+1. sample safe points around the outer boundary of each island;
+2. build a visibility/neighbor graph between safe points;
+3. include the current ship position and final patrol destination as graph endpoints;
+4. connect graph points only when the connecting segment is clear of every island;
+5. run a shortest-path search over that graph;
+6. simplify the resulting path by removing intermediate points when the longer direct segment is safe;
+7. steer through the remaining route points using the existing steering function.
+
+The result is intended to produce broad, natural arcs around islands instead of coastline-hugging movement.
+
+## 6. Persistent route choice
+
+Once a route is selected, the patrol ship keeps the route until:
+
+- it reaches the current route point;
+- it reaches its final destination;
+- the route becomes invalid because of movement/collision displacement; or
+- the patrol destination changes.
+
+A ship should not alternate left/right around the same island every frame.
+
+## 7. Existing patrol behavior preserved
+
+The patrol AI still chooses its destination using the existing `pickWaypoint()` rules:
+
+- 50% chance to choose a dock when docks exist;
+- ±60 units of jitter around the selected dock center;
+- otherwise a random world waypoint inside the existing margin.
+
+Navigation only determines the path to that existing destination.
+
+## 8. State scope in Milestone 1
+
+Milestone 1 is intentionally **patrol-only**.
+
+The following states are not yet routed through the new planner:
+
+- warship `attack` orbit/broadside positioning;
+- merchant `flee`;
+- fishing-vessel school approach;
+- fishing-vessel fish passes;
+- fishing-vessel dock approach.
+
+Those integrations belong to later milestones so regressions can be isolated.
+
+## 9. Failure behavior in Milestone 1
+
+A failed route plan must **never** send a patrol ship directly toward a blocked target. The corrective implementation now follows this order:
+
+1. sanitize an impossible target that falls inside an island to a safe point outside the protected coastline;
+2. attempt the island-aware visibility route;
+3. if that route cannot currently be built, choose a verified emergency detour point beside the nearest blocking island;
+4. if no emergency point is available, turn away from the nearest island at reduced throttle rather than driving into land.
+
+Milestone 5 will still add longer-lived stuck detection and alternate-route recovery for unusual cases.
+
+## 10. Performance behavior
+
+Milestone 1 uses:
+
+```text
+Direct routes: checked quickly and returned without graph construction.
+Blocked routes: graph candidates are limited to islands near the blocked corridor.
+Active route validation: periodic, not every frame.
+Collision recovery: an actual island collision invalidates the current route.
+```
+
+Current tuning values:
+
+```text
+ships.ai.navigation.sampleCount = 24
+ships.ai.navigation.clearancePadding = 38
+ships.ai.navigation.edgeSampleStep = 28
+ships.ai.navigation.nearestNeighborCount = 6
+ships.ai.navigation.arrivalDistance = 55
+ships.ai.navigation.replanCooldownSeconds = 0.5
+ships.ai.navigation.validationIntervalSeconds = 0.55
+ships.ai.navigation.relevanceCorridorPadding = 260
+ships.ai.navigation.maxRelevantIslands = 6
+ships.ai.navigation.ringOffset = 18
+```
+
+### Playtest correction
+
+The initial Milestone 1 build was rejected during playtesting because ships could still drive into islands when a graph route failed, and active route validation ran too often. The corrected revision removes that direct-land fallback, limits graph candidates to the blocked corridor, validates the active segment periodically, and invalidates a route immediately after an actual island collision.
+
+
+These are tuning values, not new gameplay mechanics.
+
+## 11. Preservation requirements
+
+A future refactor must preserve:
+
+- one shared `Ship` movement implementation;
+- existing `Ship.steerToward()` behavior;
+- existing wind and acceleration physics;
+- existing patrol waypoint selection;
+- existing dock locations and dock geometry;
+- existing `islandCollision()` behavior;
+- no navigation-induced teleportation;
+- no intentional ramming objective for merchant/warship AI;
+- no changes to cannon targeting or broadside logic;
+- fishing-vessel AI remains unchanged until its dedicated milestone.
+
+## 12. Acceptance criteria for Milestone 1
+
+Milestone 1 is complete when all of the following are true:
+
+- [x] A direct open-water patrol target remains a direct route.
+- [x] A blocked patrol target can acquire safe intermediate points around an island.
+- [x] Route segments are checked against all islands, not just the currently nearest island.
+- [x] Routes maintain ship collision clearance plus a safety margin.
+- [x] The route is simplified where a longer direct segment is safe.
+- [x] The existing `steerToward()` function still performs the actual steering.
+- [x] Existing patrol waypoint selection remains unchanged.
+- [x] Navigation state is isolated from attack/flee/fishing states.
+- [x] JavaScript syntax validation passes.
+- [x] External and embedded configuration remain synchronized.
+
+## 13. Future milestone requirements
+
+### Milestone 2 — Patrol naturalness/regression tuning
+Tune route geometry and verify that merchant/warship patrol remains visually natural.
+
+### Milestone 3 — Merchant/warship combat integration
+Route existing attack orbit targets and merchant flee targets without rewriting combat logic.
+
+### Milestone 4 — Fishing-vessel integration
+Route fish-school and existing-dock destinations while preserving the fishing state machine.
+
+### Milestone 5 — Stuck detection/recovery
+Detect low-progress situations, discard bad routes, select alternate paths, and recover ships from unusual collision configurations.
+
+### Milestone 6 — Stress/regression suite
+Exercise narrow passages, adjacent islands, state transitions, collisions, ramming, sinking, and long-running fishing cycles.

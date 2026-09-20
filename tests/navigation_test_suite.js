@@ -1,0 +1,307 @@
+#!/usr/bin/env node
+/*
+ * Blackwater Bay — Navigation Test Suite
+ *
+ * Runs against the navigation code embedded in the actual game HTML.
+ * No external npm dependencies are required.
+ *
+ * Usage:
+ *   node tests/navigation_test_suite.js
+ *   node tests/navigation_test_suite.js --strict
+ *   node tests/navigation_test_suite.js --json
+ *   node tests/navigation_test_suite.js --repeat 5
+ */
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const HTML_PATH = path.join(__dirname, '..', 'Blackwater_Bay.html');
+const html = fs.readFileSync(HTML_PATH, 'utf8');
+const NAV_MARKER = '// Island-aware navigation — Milestone 1';
+const NAV_END_MARKER = 'function findClearSpawn';
+const navStart = html.indexOf(NAV_MARKER);
+const navEnd = html.indexOf(NAV_END_MARKER, navStart);
+if (navStart < 0 || navEnd < 0) throw new Error('Could not locate navigation block in Blackwater_Bay.html');
+const blockStart = html.lastIndexOf('// ---------------------------------------------------------------------', navStart);
+const helperSource = html.slice(blockStart, navEnd);
+
+const strict = process.argv.includes('--strict');
+const json = process.argv.includes('--json');
+const repeatArg = process.argv.indexOf('--repeat');
+const repeat = repeatArg >= 0 ? Math.max(1, Number(process.argv[repeatArg + 1]) || 1) : 1;
+
+function makeContext() {
+  const context = {
+    console,
+    Math,
+    TAU: Math.PI * 2,
+    WORLD: { size: 6400 },
+    CONFIG: {
+      runtime: { worldBoundary: 40 },
+      ships: { ai: { navigation: {
+        enabled: true,
+        sampleCount: 24,
+        clearancePadding: 38,
+        edgeSampleStep: 28,
+        nearestNeighborCount: 6,
+        arrivalDistance: 55,
+        replanCooldownSeconds: 0.5,
+        validationIntervalSeconds: 0.55,
+        relevanceCorridorPadding: 260,
+        maxRelevantIslands: 6,
+        ringOffset: 18
+      }}}
+    },
+    clamp: (v,a,b) => Math.max(a, Math.min(b,v)),
+    lerp: (a,b,t) => a + (b-a)*t,
+    dist: (ax,ay,bx,by) => Math.hypot(ax-bx, ay-by),
+    angDiff: (a,b) => {
+      let d = b - a;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    }
+  };
+  context.radiusAt = (isl, theta) => {
+    const n = isl.radii.length;
+    const t = ((theta % context.TAU) + context.TAU) % context.TAU;
+    const idx = t / context.TAU * n;
+    const i0 = Math.floor(idx) % n;
+    const i1 = (i0 + 1) % n;
+    const frac = idx - Math.floor(idx);
+    return context.lerp(isl.radii[i0], isl.radii[i1], frac);
+  };
+  vm.createContext(context);
+  vm.runInContext(helperSource, context, { filename: 'Blackwater_Bay.html:navigation' });
+  return context;
+}
+
+function island(x, y, r, wobble = 0) {
+  const radii = Array.from({ length: 32 }, (_, i) => {
+    const t = i / 32 * Math.PI * 2;
+    return r * (1 + wobble * Math.sin(3 * t + 0.4) * 0.55 + wobble * Math.sin(5 * t - 0.7) * 0.3);
+  });
+  return { x, y, radii };
+}
+
+function ship(hitRadius = 35) {
+  return { hitRadius };
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function assertSafeRoute(ctx, start, route, sh, label) {
+  assert(route && route.length >= 1, `${label}: route was not produced`);
+  let prev = start;
+  for (const point of route) {
+    assert(ctx.segmentClearForShip(prev, point, sh), `${label}: unsafe route segment (${prev.x.toFixed(1)},${prev.y.toFixed(1)}) → (${point.x.toFixed(1)},${point.y.toFixed(1)})`);
+    prev = point;
+  }
+  return prev;
+}
+
+function simulateSteering(ctx, start, target, islands, options = {}) {
+  ctx.islands = islands;
+  const sh = Object.assign({
+    x: start.x, y: start.y, hitRadius: options.hitRadius ?? 35,
+    heading: options.heading ?? 0, speed: 0, maxSpeed: options.maxSpeed ?? 150,
+    turnRate: options.turnRate ?? 1.5,
+    navRoute: null, navIndex: 0, navTarget: null, navSourceTarget: null,
+    navReplanCooldown: 0, navValidationTimer: 0,
+    steerToward(tx, ty, dt, throttleScale) {
+      const desired = Math.atan2(ty - this.y, tx - this.x);
+      let diff = ctx.angDiff(this.heading, desired);
+      this.turnInput = ctx.clamp(diff * 2.2, -1, 1);
+      this.throttle = Math.max(0, Math.min(1, throttleScale)) * (Math.abs(diff) > 2.4 ? 0.3 : 1);
+    }
+  }, options.ship || {});
+
+  const dt = 1 / 60;
+  const maxFrames = options.maxFrames ?? 3600;
+  let minTargetDistance = Infinity;
+  let collisions = 0;
+  let frames = 0;
+  for (; frames < maxFrames; frames++) {
+    ctx.steerTowardNavigated(sh, target, dt, options.throttle ?? 0.55);
+    const targetSpeed = sh.throttle * sh.maxSpeed;
+    sh.speed += (targetSpeed - sh.speed) * ctx.clamp(60 * dt / (sh.maxSpeed * 0.6 + 1), 0, 1);
+    const turnFactor = 0.35 + 0.65 * ctx.clamp(Math.abs(sh.speed) / sh.maxSpeed, 0, 1);
+    sh.heading += sh.turnInput * sh.turnRate * turnFactor * dt;
+    const nx = sh.x + Math.cos(sh.heading) * sh.speed * dt;
+    const ny = sh.y + Math.sin(sh.heading) * sh.speed * dt;
+    if (islands.some(isl => ctx.pointInsideExpandedIsland(nx, ny, isl, ctx.navigationClearance(sh)))) collisions++;
+    sh.x = nx; sh.y = ny;
+    const td = Math.hypot(sh.x - target.x, sh.y - target.y);
+    minTargetDistance = Math.min(minTargetDistance, td);
+    if (td <= (options.arrivalDistance ?? 20)) break;
+    if (Math.abs(sh.x) > 100000 || Math.abs(sh.y) > 100000) break;
+  }
+  return { ship: sh, frames, collisions, minTargetDistance, reached: minTargetDistance <= (options.arrivalDistance ?? 20) };
+}
+
+// A tiny source-inspection helper catches future regressions where attack/fishing
+// behavior bypasses the navigation layer entirely.
+function sourceBetween(startMarker, endMarker) {
+  const a = html.indexOf(startMarker);
+  const b = html.indexOf(endMarker, a + startMarker.length);
+  return a >= 0 && b >= 0 ? html.slice(a, b) : '';
+}
+
+function runOnce(runIndex) {
+  const ctx = makeContext();
+  const sh = ship();
+  const results = [];
+  const test = (name, fn, status = 'required') => {
+    try { fn(); results.push({ name, status: 'PASS', expected: status }); }
+    catch (error) { results.push({ name, status: status === 'known-gap' && !strict ? 'KNOWN_GAP' : 'FAIL', expected: status, error: error.message }); }
+  };
+
+  test('Open water remains direct', () => {
+    ctx.islands = [island(300,300,50)];
+    const r = ctx.planIslandAwareRoute(sh, {x:50,y:50}, {x:150,y:150});
+    assert(r && r.length === 1, 'clear route should be one direct segment');
+  });
+
+  test('Single blocking island produces safe detour', () => {
+    ctx.islands = [island(300,300,120)];
+    const start = {x:100,y:300};
+    const target = {x:500,y:300};
+    const r = ctx.planIslandAwareRoute(sh, start, target);
+    const last = assertSafeRoute(ctx, start, r, sh, 'single island');
+    const safeTarget = ctx.sanitizeNavigationTarget(sh, target);
+    assert(Math.hypot(last.x-safeTarget.x,last.y-safeTarget.y) < 1e-6, 'route must terminate at sanitized target');
+  });
+
+  test('Multi-island route remains safe', () => {
+    ctx.islands = [island(250,300,95), island(450,300,95)];
+    const start = {x:80,y:300};
+    const target = {x:620,y:300};
+    const r = ctx.planIslandAwareRoute(sh, start, target);
+    assertSafeRoute(ctx, start, r, sh, 'multi island');
+  });
+
+  test('Irregular island geometry remains safe', () => {
+    ctx.islands = [island(400,300,135,0.35)];
+    const start = {x:110,y:300};
+    const target = {x:690,y:300};
+    const r = ctx.planIslandAwareRoute(sh, start, target);
+    assertSafeRoute(ctx, start, r, sh, 'irregular island');
+  });
+
+  test('Target inside island is sanitized outside coastline', () => {
+    ctx.islands = [island(400,300,140)];
+    const target = {x:400,y:300};
+    const safe = ctx.sanitizeNavigationTarget(sh, target);
+    assert(!ctx.pointInsideExpandedIsland(safe.x, safe.y, ctx.islands[0], ctx.navigationClearance(sh)+18), 'sanitized target remained inside expanded island');
+  });
+
+  test('Narrow passage remains safe', () => {
+    ctx.islands = [island(330,300,115), island(560,300,115)];
+    const start = {x:120,y:145};
+    const target = {x:770,y:145};
+    const r = ctx.planIslandAwareRoute(sh, start, target);
+    assertSafeRoute(ctx, start, r, sh, 'narrow passage');
+  });
+
+  test('Route simplification never creates unsafe segment', () => {
+    ctx.islands = [island(300,300,120)];
+    const safeRoute = ctx.planIslandAwareRoute(sh, {x:100,y:300}, {x:500,y:300});
+    assert(safeRoute && safeRoute.length > 1, 'fixture route was not produced');
+    const raw = [{x:100,y:300}, ...safeRoute];
+    const simplified = ctx.simplifyNavigationPath(raw, sh);
+    let prev = simplified[0];
+    for (let i=1;i<simplified.length;i++) {
+      assert(ctx.segmentClearForShip(prev, simplified[i], sh), 'simplification created an unsafe segment');
+      prev = simplified[i];
+    }
+  });
+
+  test('Steering simulation reaches target without island entry', () => {
+    const islands = [island(400,300,120)];
+    const sim = simulateSteering(ctx, {x:100,y:300}, {x:700,y:300}, islands, { arrivalDistance: 28 });
+    assert(sim.collisions === 0, `steering simulation had ${sim.collisions} island entries`);
+    assert(sim.reached, `steering simulation did not reach target; min distance ${sim.minTargetDistance.toFixed(1)}`);
+  });
+
+  test('Unobstructed route planning is inexpensive', () => {
+    ctx.islands = [island(1000,1000,150), island(3000,2000,200), island(4500,4500,250)];
+    const t0 = process.hrtime.bigint();
+    for (let i=0;i<5000;i++) ctx.planIslandAwareRoute(sh, {x:100,y:6000}, {x:6000,y:6000});
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    assert(ms < 500, `5000 direct plans took ${ms.toFixed(1)} ms`);
+  });
+
+  // Randomized deterministic fuzzing around multiple irregular islands.
+  test('Deterministic randomized route fuzzing (100 cases)', () => {
+    let seed = 0xC0FFEE;
+    const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 0x100000000; };
+    ctx.islands = [
+      island(1800,1800,210,0.28), island(3000,1800,250,0.22), island(4200,2600,180,0.32),
+      island(2400,3600,220,0.25), island(3800,4200,260,0.20)
+    ];
+    let checked = 0;
+    for (let i=0;i<100;i++) {
+      const start = {x:600 + rand()*5000, y:600 + rand()*5000};
+      const target = {x:600 + rand()*5000, y:600 + rand()*5000};
+      const r = ctx.planIslandAwareRoute(sh, start, target);
+      if (!r) continue;
+      assertSafeRoute(ctx, start, r, sh, `fuzz case ${i}`);
+      checked++;
+    }
+    assert(checked >= 70, `only ${checked}/100 randomized cases produced routes; expected at least 70`);
+  });
+
+  // Current known integration gaps. These are reported instead of failing by
+  // default so this suite can be used now and become stricter as later
+  // navigation milestones are implemented.
+  const attackBlock = sourceBetween("} else if(this.aiState==='attack')", "} else if(this.aiState==='flee')");
+  test('Warship attack branch routes orbit targets through navigation', () => {
+    assert(/steerTowardNavigated\(this/.test(attackBlock), 'attack branch still calls steerToward() directly');
+  }, 'known-gap');
+
+  const fishingBlock = sourceBetween('function updateFishingVesselAI', 'class Ship');
+  test('Fishing vessel destination states use shared navigation', () => {
+    const rawSteerCount = (fishingBlock.match(/ship\.steerToward\(/g) || []).length;
+    const navCount = (fishingBlock.match(/steerTowardNavigated\(/g) || []).length;
+    assert(navCount >= rawSteerCount, `fishing AI has ${rawSteerCount} direct steer calls and ${navCount} navigated calls`);
+  }, 'known-gap');
+
+  test('Generic stuck-recovery logic exists', () => {
+    const classStart = html.indexOf('class Ship{');
+    const classEnd = html.indexOf('class SeaCreature', classStart);
+    const shipSource = classStart >= 0 && classEnd > classStart ? html.slice(classStart, classEnd) : '';
+    assert(/stuck|stuckTimer|stuckTime|recovery|progress/i.test(shipSource), 'no generic stuck-recovery implementation detected in Ship runtime');
+  }, 'known-gap');
+
+  return { runIndex, results };
+}
+
+const runs = [];
+for (let i=0;i<repeat;i++) runs.push(runOnce(i+1));
+
+const flat = runs.flatMap(r => r.results);
+const passes = flat.filter(r => r.status === 'PASS').length;
+const gaps = flat.filter(r => r.status === 'KNOWN_GAP').length;
+const fails = flat.filter(r => r.status === 'FAIL').length;
+const summary = { runs: repeat, passes, knownGaps: gaps, failures: fails, strict, htmlPath: HTML_PATH };
+
+if (json) {
+  console.log(JSON.stringify({ summary, runs }, null, 2));
+} else {
+  console.log('\nBlackwater Bay — Navigation Test Suite');
+  console.log('Target:', HTML_PATH);
+  console.log('Mode:', strict ? 'STRICT' : 'STANDARD');
+  console.log('');
+  for (const r of flat) {
+    const tag = r.status.padEnd(10);
+    console.log(`${tag} ${r.name}${r.error ? ` — ${r.error}` : ''}`);
+  }
+  console.log('');
+  console.log(`PASS: ${passes} | KNOWN GAP: ${gaps} | FAIL: ${fails}`);
+  if (gaps) console.log('Known gaps are expected until their later navigation milestones are implemented.');
+  if (strict && gaps) console.log('Strict mode treats known gaps as failures for milestone gating.');
+}
+
+if (fails > 0 || (strict && gaps > 0)) process.exitCode = 1;

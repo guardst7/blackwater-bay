@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackwater Bay — Navigation Lab</title>
+<style>
+  body{margin:0;background:#0c3850;color:#e8e1ce;font-family:system-ui,sans-serif}
+  main{max-width:1100px;margin:18px auto;padding:0 18px}
+  h1{font-size:22px;margin:0 0 8px}
+  p{color:#bfd0d8}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+  button{background:#1e586f;border:1px solid #6f98a7;color:#fff;padding:8px 11px;border-radius:5px;cursor:pointer}
+  button:hover{background:#27677f}
+  canvas{display:block;width:100%;max-width:1000px;background:#0a405b;border:1px solid #5c8490}
+  pre{white-space:pre-wrap;background:#082c3e;padding:10px;border:1px solid #365967}
+</style>
+</head>
+<body>
+<main>
+<h1>Blackwater Bay — Navigation Lab</h1>
+<p>This is a visual diagnostic for the current navigation implementation. It uses the same routing helper source as the project test suite. It is not a substitute for the full game.</p>
+<div class="controls">
+  <button data-case="clear">Open Water</button>
+  <button data-case="single">Single Island</button>
+  <button data-case="multi">Multiple Islands</button>
+  <button data-case="irregular">Irregular Island</button>
+  <button data-case="narrow">Narrow Passage</button>
+  <button data-case="target">Target Inside Island</button>
+  <button id="run">Run / Reset</button>
+</div>
+<canvas id="c" width="1000" height="700"></canvas>
+<pre id="out"></pre>
+</main>
+<script>
+const TAU=Math.PI*2;
+const WORLD={size:1000};
+const CONFIG={runtime:{worldBoundary:40},ships:{ai:{navigation:{enabled:true,sampleCount:24,clearancePadding:38,edgeSampleStep:20,nearestNeighborCount:6,arrivalDistance:28,replanCooldownSeconds:.5,validationIntervalSeconds:.55,relevanceCorridorPadding:260,maxRelevantIslands:6,ringOffset:18}}}};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const dist=(ax,ay,bx,by)=>Math.hypot(ax-bx,ay-by);
+const angDiff=(a,b)=>{let d=b-a;while(d>Math.PI)d-=TAU;while(d<-Math.PI)d+=TAU;return d};
+function radiusAt(isl,theta){const n=isl.radii.length,t=((theta%TAU)+TAU)%TAU,idx=t/TAU*n,i0=Math.floor(idx)%n,i1=(i0+1)%n,f=idx-Math.floor(idx);return lerp(isl.radii[i0],isl.radii[i1],f)}
+function navigationClearance(ship){return ship.hitRadius+CONFIG.ships.ai.navigation.clearancePadding}
+function navigationIslandMaxRadius(isl){if(!isl.__navMaxRadius)isl.__navMaxRadius=Math.max(...isl.radii);return isl.__navMaxRadius}
+function pointInsideExpandedIsland(x,y,isl,clearance){const dx=x-isl.x,dy=y-isl.y,d=Math.hypot(dx,dy);if(d>navigationIslandMaxRadius(isl)+clearance)return false;const th=Math.atan2(dy,dx);return d<radiusAt(isl,th)+clearance}
+function pointSegmentDistance(px,py,a,b){const vx=b.x-a.x,vy=b.y-a.y,l=vx*vx+vy*vy,t=clamp(((px-a.x)*vx+(py-a.y)*vy)/(l||1),0,1),qx=a.x+vx*t,qy=a.y+vy*t;return Math.hypot(px-qx,py-qy)}
+function segmentBlockedByIsland(a,b,isl,clearance){const vx=b.x-a.x,vy=b.y-a.y,len=Math.hypot(vx,vy),maxR=navigationIslandMaxRadius(isl)+clearance;if(pointSegmentDistance(isl.x,isl.y,a,b)>maxR)return false;const samples=Math.max(6,Math.ceil(len/CONFIG.ships.ai.navigation.edgeSampleStep));for(let i=0;i<=samples;i++){const u=i/samples,x=a.x+vx*u,y=a.y+vy*u;if(pointInsideExpandedIsland(x,y,isl,clearance))return true}return false}
+function segmentClearForShip(a,b,ship){const c=navigationClearance(ship);return !islands.some(i=>segmentBlockedByIsland(a,b,i,c))}
+function sanitizeNavigationTarget(ship,target){const c=navigationClearance(ship)+18;let out={...target};for(let pass=0;pass<4;pass++){let moved=false;for(const isl of islands){if(!pointInsideExpandedIsland(out.x,out.y,isl,c))continue;let dx=out.x-isl.x,dy=out.y-isl.y;if(Math.hypot(dx,dy)<1){dx=ship.x-isl.x;dy=ship.y-isl.y}if(Math.hypot(dx,dy)<1){dx=1;dy=0}const th=Math.atan2(dy,dx),r=radiusAt(isl,th)+c;out={x:isl.x+Math.cos(th)*r,y:isl.y+Math.sin(th)*r};moved=true}if(!moved)break}return out}
+function findRelevantNavigationIslands(start,target,ship){const c=navigationClearance(ship),direct=[],near=[],corridor=c+CONFIG.ships.ai.navigation.relevanceCorridorPadding;islands.forEach((isl,index)=>{const blocked=segmentBlockedByIsland(start,target,isl,c),d=pointSegmentDistance(isl.x,isl.y,start,target);if(blocked)direct.push({isl,index,d,blocked:true});else if(d<=navigationIslandMaxRadius(isl)+corridor)near.push({isl,index,d,blocked:false})});direct.sort((a,b)=>a.d-b.d);near.sort((a,b)=>a.d-b.d);return [...direct,...near.filter(x=>!direct.some(y=>y.index===x.index))].slice(0,CONFIG.ships.ai.navigation.maxRelevantIslands)}
+function buildNavigationNodes(ship,start,target,rel){const c=navigationClearance(ship),nodes=[{x:start.x,y:start.y,islandIndex:-1,ringIndex:-1},{x:target.x,y:target.y,islandIndex:-1,ringIndex:-1}],n=Math.max(24,CONFIG.ships.ai.navigation.sampleCount);for(const item of rel){for(let i=0;i<n;i++){const th=i/n*TAU,r=radiusAt(item.isl,th)+c+CONFIG.ships.ai.navigation.ringOffset,x=item.isl.x+Math.cos(th)*r,y=item.isl.y+Math.sin(th)*r;if(x<40||x>WORLD.size-40||y<40||y>WORLD.size-40)continue;if(islands.some((other)=>other!==item.isl&&pointInsideExpandedIsland(x,y,other,c+CONFIG.ships.ai.navigation.ringOffset)))continue;nodes.push({x,y,islandIndex:item.index,ringIndex:i})}}return nodes}
+function addEdge(adj,i,j,nodes,ship){if(i===j||adj[i].some(e=>e.j===j)||!segmentClearForShip(nodes[i],nodes[j],ship))return;const w=dist(nodes[i].x,nodes[i].y,nodes[j].x,nodes[j].y);adj[i].push({j,w});adj[j].push({j:i,w})}
+function buildNavigationGraph(ship,nodes){const adj=Array.from({length:nodes.length},()=>[]),groups=new Map();nodes.forEach((n,i)=>{if(n.islandIndex<0)return;if(!groups.has(n.islandIndex))groups.set(n.islandIndex,[]);groups.get(n.islandIndex).push(i)});for(const ids of groups.values()){ids.sort((a,b)=>nodes[a].ringIndex-nodes[b].ringIndex);for(let k=0;k<ids.length;k++)addEdge(adj,ids[k],ids[(k+1)%ids.length],nodes,ship)}for(let i=0;i<nodes.length;i++){const c=nodes.map((n,j)=>({j,d2:dist(nodes[i].x,nodes[i].y,n.x,n.y)**2})).filter(x=>x.j!==i).sort((a,b)=>a.d2-b.d2);for(const x of c.slice(0,6))addEdge(adj,i,x.j,nodes,ship)}return adj}
+function shortest(nodes,adj,s,g){const d=Array(nodes.length).fill(Infinity),p=Array(nodes.length).fill(-1),open=new Set([s]);d[s]=0;while(open.size){let u=-1,b=Infinity;for(const i of open)if(d[i]<b){b=d[i];u=i}if(u<0)break;open.delete(u);if(u===g)break;for(const e of adj[u]){const alt=d[u]+e.w;if(alt<d[e.j]){d[e.j]=alt;p[e.j]=u;open.add(e.j)}}}if(!Number.isFinite(d[g]))return null;const path=[];for(let i=g;i>=0;i=p[i],path.push(nodes[i]))if(i===s)break;path.reverse();return path}
+function simplify(path,ship){if(!path||path.length<=2)return path||null;const out=[path[0]];let a=0;for(let i=2;i<path.length;i++){if(!segmentClearForShip(path[a],path[i],ship)){out.push(path[i-1]);a=i-1}}out.push(path[path.length-1]);return out}
+function plan(ship,start,target){const safe=sanitizeNavigationTarget(ship,target);if(segmentClearForShip(start,safe,ship))return[safe];const rel=findRelevantNavigationIslands(start,safe,ship),nodes=buildNavigationNodes(ship,start,safe,rel),adj=buildNavigationGraph(ship,nodes),p=shortest(nodes,adj,0,1);return p?simplify(p,ship).slice(1):null}
+function island(x,y,r,w=0){const radii=Array.from({length:32},(_,i)=>{const t=i/32*TAU;return r*(1+w*Math.sin(3*t+.4)*.55+w*Math.sin(5*t-.7)*.3)});return{x,y,radii}}
+let islands=[],ship={x:90,y:350,heading:0,speed:0,maxSpeed:150,turnRate:1.5,hitRadius:35,navRoute:null,navIndex:0,navTarget:null,navSourceTarget:null,navReplanCooldown:0,navValidationTimer:0,steerToward(tx,ty,dt,scale){const d=angDiff(this.heading,Math.atan2(ty-this.y,tx-this.x));this.turnInput=clamp(d*2.2,-1,1);this.throttle=scale*(Math.abs(d)>2.4?.3:1)}};
+function loadCase(name){ship.x=90;ship.y=350;ship.heading=0;ship.speed=0;ship.navRoute=null;ship.navIndex=0;ship.navTarget=null;ship.navSourceTarget=null;if(name==='clear'){islands=[];target={x:900,y:350}}if(name==='single'){islands=[island(500,350,120)];target={x:900,y:350}}if(name==='multi'){islands=[island(430,350,100),island(650,350,105)];target={x:900,y:350}}if(name==='irregular'){islands=[island(500,350,135,.35)];target={x:900,y:350}}if(name==='narrow'){islands=[island(430,220,115),island(430,480,115)];target={x:900,y:350}}if(name==='target'){islands=[island(550,350,150)];target={x:550,y:350}}route=plan(ship,{x:ship.x,y:ship.y},target);running=false;draw()}
+let target={x:900,y:350},route=null,running=false,collisions=0;
+function draw(){const c=document.getElementById('c'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);g.fillStyle='#0a405b';g.fillRect(0,0,c.width,c.height);for(const isl of islands){g.beginPath();for(let i=0;i<=64;i++){const th=i/64*TAU,r=radiusAt(isl,th),x=isl.x+Math.cos(th)*r,y=isl.y+Math.sin(th)*r;i?g.lineTo(x,y):g.moveTo(x,y)}g.closePath();g.fillStyle='#597e3d';g.fill();g.strokeStyle='#d7c485';g.lineWidth=8;g.stroke()}if(route){let p={x:ship.x,y:ship.y};g.strokeStyle='#f0e6b7';g.lineWidth=3;g.setLineDash([8,7]);g.beginPath();g.moveTo(p.x,p.y);for(const q of route){g.lineTo(q.x,q.y);p=q}g.stroke();g.setLineDash([]);route.forEach(q=>{g.fillStyle='#f2d77d';g.beginPath();g.arc(q.x,q.y,6,0,TAU);g.fill()})}g.fillStyle='#7de08a';g.beginPath();g.arc(target.x,target.y,8,0,TAU);g.fill();g.save();g.translate(ship.x,ship.y);g.rotate(ship.heading);g.fillStyle='#9a6b3e';g.beginPath();g.moveTo(24,0);g.lineTo(-18,-10);g.lineTo(-24,0);g.lineTo(-18,10);g.closePath();g.fill();g.restore();document.getElementById('out').textContent=`Ship: (${ship.x.toFixed(1)}, ${ship.y.toFixed(1)})\nTarget: (${target.x.toFixed(1)}, ${target.y.toFixed(1)})\nRoute points: ${route?route.length:0}\nCollisions detected: ${collisions}\nMode: ${running?'RUNNING':'PAUSED'}`}
+function step(){if(!running)return;const dt=1/60;const navigatedTarget=target;/* same steering contract used by tests */if(!ship.navRoute||ship.navIndex>=ship.navRoute.length){ship.navRoute=plan(ship,{x:ship.x,y:ship.y},navigatedTarget);ship.navIndex=0}let next=ship.navRoute&&ship.navRoute[ship.navIndex];if(next&&dist(ship.x,ship.y,next.x,next.y)<=CONFIG.ships.ai.navigation.arrivalDistance){ship.navIndex++;next=ship.navRoute[ship.navIndex]}if(next)ship.steerToward(next.x,next.y,dt,.55);const ts=ship.throttle*ship.maxSpeed;ship.speed+=(ts-ship.speed)*clamp(60*dt/(ship.maxSpeed*.6+1),0,1);const tf=.35+.65*clamp(Math.abs(ship.speed)/ship.maxSpeed,0,1);ship.heading+=ship.turnInput*ship.turnRate*tf*dt;const nx=ship.x+Math.cos(ship.heading)*ship.speed*dt,ny=ship.y+Math.sin(ship.heading)*ship.speed*dt;if(islands.some(i=>pointInsideExpandedIsland(nx,ny,i,navigationClearance(ship))))collisions++;ship.x=nx;ship.y=ny;draw();if(dist(ship.x,ship.y,target.x,target.y)<25)running=false;requestAnimationFrame(step)}
+document.querySelectorAll('button[data-case]').forEach(b=>b.onclick=()=>loadCase(b.dataset.case));document.getElementById('run').onclick=()=>{running=true;collisions=0;ship.x=90;ship.y=350;ship.heading=0;ship.speed=0;ship.navRoute=null;ship.navIndex=0;route=plan(ship,{x:ship.x,y:ship.y},target);step()};loadCase('single');
+</script>
+</body></html>
