@@ -268,3 +268,8 @@ Fishing vessels target the existing `fishSchools` array and the existing `docks`
 
 Fishing-vessel net visuals are layered by the ship renderer and rotate with `Ship.heading`. The canonical ship bow is local `+X`; net tow/mesh geometry is local `-X` so it originates at the transom and trails behind the moving vessel. This is visual-only and must not alter ship movement or heading semantics.
 
+
+
+## Universal stuck recovery (Milestone 3)
+
+All non-player ships share a generic stuck-recovery safety layer. It monitors low displacement while the ship has active movement intent near an island and can use repeated island collisions as evidence of a trapped condition. Recovery temporarily overrides AI steering, selects a geometry-derived escape heading, and uses the existing movement physics to clear the coastline. It requires measured physical displacement before release and can try alternate headings after a timeout. There is no teleportation. The safety net does not rewrite AI state, gameplay targets, fishing cargo, dock behavior, or ship statistics. Patrol route state may be discarded so patrol can safely replan.

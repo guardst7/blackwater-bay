@@ -618,3 +618,8 @@ Do not add these as “implicit” mechanics while rebuilding:
 ## Fishing vessel lifecycle
 
 Fishing vessels are autonomous world ships that gather fish from moving fish schools and use the game's pre-existing docks to unload. Their AI update path is separate from player interaction, so adding fishing unloading must never replace or bypass the existing dock repair action. Full rules are in `FISHING.md`.
+
+
+## Universal stuck recovery (Milestone 3)
+
+All non-player ships share a generic stuck-recovery safety layer. It monitors low displacement while the ship has active movement intent near an island and can use repeated island collisions as evidence of a trapped condition. Recovery temporarily overrides AI steering, selects a geometry-derived escape heading, and uses the existing movement physics to clear the coastline. It requires measured physical displacement before release and can try alternate headings after a timeout. There is no teleportation. The safety net does not rewrite AI state, gameplay targets, fishing cargo, dock behavior, or ship statistics. Patrol route state may be discarded so patrol can safely replan.

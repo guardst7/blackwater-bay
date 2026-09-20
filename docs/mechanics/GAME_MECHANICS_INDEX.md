@@ -127,3 +127,8 @@ The project includes a dependency-free regression harness under `tests/`:
 - `navigation_test_suite.js` — runs deterministic geometry, steering, fuzz, performance, and later-milestone integration checks against the live HTML navigation code.
 - `navigation_lab.html` — browser-based visual diagnostic for common navigation cases.
 - `NAVIGATION_TESTING.md` — commands, expected statuses, and test-authoring rules.
+
+
+## Development workflow
+
+Use `GIT_WORKFLOW.md` for the simple milestone replacement workflow: download the milestone archive, extract it, copy/replace project contents while keeping `.git` untouched, run automated tests, manually test the game, and commit the tested milestone.

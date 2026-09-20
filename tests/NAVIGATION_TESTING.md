@@ -77,7 +77,12 @@ The suite currently covers:
 15. tuned navigation steering performance;
 16. warship attack integration status;
 17. fishing-vessel navigation integration status;
-18. generic stuck-recovery implementation status.
+16. generic stuck-recovery implementation status.
+17. stuck-recovery activation after repeated island collision.
+18. stuck-recovery movement without teleportation.
+19. stuck-recovery state/route ownership preservation.
+20. open-water false-positive protection.
+21. zero-throttle false-positive protection.
 
 ## Interpreting the known gaps
 
@@ -85,7 +90,8 @@ The current navigation milestone intentionally covered the shared routing founda
 
 - warship attack movement does not yet necessarily pass its orbit targets through the navigation layer;
 - fishing-vessel destination states do not yet necessarily use the shared navigation layer;
-- generic stuck recovery is not yet a completed milestone.
+- warship attack movement does not yet necessarily pass its orbit targets through the navigation layer;
+- fishing-vessel destination states do not yet necessarily use the shared navigation layer.
 
 Those should become required tests as their corresponding milestones are implemented.
 
@@ -109,4 +115,4 @@ The suite extracts the navigation implementation from the live HTML rather than 
 
 Milestone 2 adds patrol-following behavior without changing the patrol destination selector. The suite therefore treats the following as required: stable obstacle-side choice, safe lookahead, turn-aware throttle easing, multi-destination patrol completion, and lightweight steering cost.
 
-The standard suite should continue to report the three later-stage `KNOWN_GAP` items until Milestones 3–5 implement those systems. A `FAIL` in any Milestone 1 or Milestone 2 case is a regression that should be investigated before progressing to the next navigation milestone.
+The standard suite should currently report the two later-stage `KNOWN_GAP` items until Milestones 4–5 implement those systems. A `FAIL` in any completed milestone test is a regression that should be investigated before progressing. A `FAIL` in any Milestone 1 or Milestone 2 case is a regression that should be investigated before progressing to the next navigation milestone.

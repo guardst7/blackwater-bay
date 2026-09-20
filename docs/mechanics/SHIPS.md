@@ -613,3 +613,8 @@ Fishing-vessel net deployment and retrieval is a rendering-only extension of the
 ### Fishing vessels
 
 Fishing vessels share the `Ship` runtime and the merchant-like non-combat posture. Their visual net is a separate top-down asset anchored at the stern; it must never affect movement, collision, heading, or fish collection calculations.
+
+
+## Universal stuck recovery (Milestone 3)
+
+All non-player ships share a generic stuck-recovery safety layer. It monitors low displacement while the ship has active movement intent near an island and can use repeated island collisions as evidence of a trapped condition. Recovery temporarily overrides AI steering, selects a geometry-derived escape heading, and uses the existing movement physics to clear the coastline. It requires measured physical displacement before release and can try alternate headings after a timeout. There is no teleportation. The safety net does not rewrite AI state, gameplay targets, fishing cargo, dock behavior, or ship statistics. Patrol route state may be discarded so patrol can safely replan.

@@ -10,9 +10,9 @@ As of this build:
 
 - **Milestone 1 — Shared island-aware patrol routing: COMPLETE**
 - **Milestone 2 — Patrol naturalness/regression tuning: COMPLETE**
-- Milestone 3 — Merchant/warship combat-state integration: NOT STARTED
-- Milestone 4 — Fishing-vessel navigation integration: NOT STARTED
-- Milestone 5 — Stuck detection and recovery: NOT STARTED
+- Milestone 3 — Universal stuck detection and recovery: COMPLETE
+- Milestone 4 — Merchant/warship combat-state integration: NOT STARTED
+- Milestone 5 — Fishing-vessel navigation integration: NOT STARTED
 - Milestone 6 — Full navigation stress/regression suite: NOT STARTED
 
 This document describes the intended navigation architecture. `Blackwater_Bay.html` remains the runtime source of truth.
@@ -175,7 +175,66 @@ Milestone 2 is complete when:
 - [x] The navigation steering workload remains lightweight after tuning.
 - [x] The existing patrol waypoint selection remains unchanged.
 
-## 10. Failure behavior in Milestone 1
+
+## 10. Milestone 3 — Universal stuck detection and recovery
+
+Milestone 3 adds a shared fail-safe around all non-player ship AI states. It is separate from normal destination selection and path planning.
+
+### 10.1 Detection
+
+The detector samples physical displacement at a fixed interval. It accumulates stuck time only when a ship has active movement intent and is near an island. Repeated island collisions contribute to the same timer. Ships that are stopped deliberately, such as during fishing-net unloading, are not treated as stuck.
+
+### 10.2 Recovery
+
+When the threshold is reached, normal AI steering is temporarily suspended. The ship chooses an escape heading from the nearby island's coastline geometry, turns using the existing steering/movement physics, and drives away until it has physically displaced the configured recovery distance and cleared the island by a release margin. If a recovery attempt times out, another escape heading can be tried.
+
+Recovery never teleports the ship and does not rewrite the ship's AI state or gameplay target. Patrol navigation state is cleared so patrol can safely replan after recovery. Attack, flee, and fishing state/targets are preserved because their dedicated island-aware integrations belong to later milestones.
+
+### 10.3 Current tuning
+
+```text
+stuckDetectionIntervalSeconds = 0.25
+stuckNoProgressSeconds = 1.5
+stuckMinDisplacement = 12
+stuckTriggerThrottle = 0.35
+stuckNearIslandPadding = 34
+stuckRecoveryDistance = 170
+stuckRecoveryMinSpeed = 18
+stuckRecoveryMaxSeconds = 4.5
+stuckRecoveryCooldownSeconds = 2.0
+stuckRecoveryTurnThrottle = 0.35
+stuckRecoveryCruiseThrottle = 0.85
+stuckRecoveryProbeDistance = 220
+stuckRecoveryReleasePadding = 75
+stuckRecoveryMaxAttempts = 4
+```
+
+### 10.4 Preservation requirements
+
+Keep the following unchanged while rebuilding this layer:
+
+- `patrol`, `attack`, `flee`, and `fishing` AI state values;
+- ship type/statistics;
+- fishing cargo and dock logic;
+- combat/ramming/sinking mechanics;
+- `islandCollision()` as the physical land authority;
+- existing movement physics;
+- no teleportation.
+
+### 10.5 Milestone 3 acceptance
+
+- [x] Shared detection exists in `Ship` runtime.
+- [x] Detection requires movement intent near an island.
+- [x] Repeated island collision contributes to activation.
+- [x] Recovery uses existing steering and physics.
+- [x] Recovery is measured by actual displacement and island clearance.
+- [x] Alternate escape headings are supported.
+- [x] Patrol route state is cleared for safe replanning.
+- [x] AI state/targets are preserved.
+- [x] Automated recovery tests pass.
+- [x] Milestones 1–2 tests remain green.
+
+## 11. Failure behavior in Milestone 1
 
 A failed route plan must **never** send a patrol ship directly toward a blocked target. The corrective implementation now follows this order:
 
@@ -184,9 +243,9 @@ A failed route plan must **never** send a patrol ship directly toward a blocked 
 3. if that route cannot currently be built, choose a verified emergency detour point beside the nearest blocking island;
 4. if no emergency point is available, turn away from the nearest island at reduced throttle rather than driving into land.
 
-Milestone 5 will still add longer-lived stuck detection and alternate-route recovery for unusual cases.
+Milestones 4–5 will add state-specific island-aware routing for combat and fishing. The Milestone 3 stuck-recovery safety net remains active underneath those systems.
 
-## 11. Performance behavior
+## 12. Performance behavior
 
 Milestone 1 uses:
 
@@ -209,7 +268,7 @@ ships.ai.navigation.replanCooldownSeconds = 0.5
 ships.ai.navigation.validationIntervalSeconds = 0.55
 ships.ai.navigation.relevanceCorridorPadding = 260
 ships.ai.navigation.maxRelevantIslands = 6
-ships.ai.navigation.ringOffset = 18
+ships.ai.navigation.ringOffset = 40
 ```
 
 ### Playtest correction
@@ -219,7 +278,7 @@ The initial Milestone 1 build was rejected during playtesting because ships coul
 
 These are tuning values, not new gameplay mechanics.
 
-## 12. Preservation requirements
+## 13. Preservation requirements
 
 A future refactor must preserve:
 
@@ -234,7 +293,7 @@ A future refactor must preserve:
 - no changes to cannon targeting or broadside logic;
 - fishing-vessel AI remains unchanged until its dedicated milestone.
 
-## 13. Acceptance criteria for Milestone 1
+## 14. Acceptance criteria for Milestone 1
 
 Milestone 1 is complete when all of the following are true:
 
@@ -249,19 +308,16 @@ Milestone 1 is complete when all of the following are true:
 - [x] JavaScript syntax validation passes.
 - [x] External and embedded configuration remain synchronized.
 
-## 14. Future milestone requirements
+## 15. Future milestone requirements
 
 ### Milestone 2 — Patrol naturalness/regression tuning
 Tune route geometry and verify that merchant/warship patrol remains visually natural.
 
-### Milestone 3 — Merchant/warship combat integration
+### Milestone 4 — Merchant/warship combat integration
 Route existing attack orbit targets and merchant flee targets without rewriting combat logic.
 
-### Milestone 4 — Fishing-vessel integration
+### Milestone 5 — Fishing-vessel integration
 Route fish-school and existing-dock destinations while preserving the fishing state machine.
-
-### Milestone 5 — Stuck detection/recovery
-Detect low-progress situations, discard bad routes, select alternate paths, and recover ships from unusual collision configurations.
 
 ### Milestone 6 — Stress/regression suite
 Exercise narrow passages, adjacent islands, state transitions, collisions, ramming, sinking, and long-running fishing cycles.

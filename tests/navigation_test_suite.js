@@ -21,9 +21,9 @@ const NAV_MARKER = '// Island-aware navigation — Milestone 1';
 const NAV_END_MARKER = 'function findClearSpawn';
 const navStart = html.indexOf(NAV_MARKER);
 const navEnd = html.indexOf(NAV_END_MARKER, navStart);
-if (navStart < 0 || navEnd < 0) throw new Error('Could not locate navigation block in Blackwater_Bay.html');
-const blockStart = html.lastIndexOf('// ---------------------------------------------------------------------', navStart);
-const helperSource = html.slice(blockStart, navEnd);
+const landStart = html.indexOf('function islandCollision');
+if (navStart < 0 || navEnd < 0 || landStart < 0) throw new Error('Could not locate navigation block in Blackwater_Bay.html');
+const helperSource = html.slice(landStart, navEnd);
 
 const strict = process.argv.includes('--strict');
 const json = process.argv.includes('--json');
@@ -38,7 +38,8 @@ function makeContext() {
     WORLD: { size: 6400 },
     CONFIG: {
       runtime: { worldBoundary: 40 },
-      ships: { ai: { navigation: {
+      worldGeneration: { islandCollisionBroadPhaseFactor: 1.6, islandCollisionRadiusFactor: 0.6 },
+      ships: { ai: { steerInputGain: 2.2, navigation: {
         enabled: true,
         sampleCount: 24,
         clearancePadding: 38,
@@ -53,7 +54,22 @@ function makeContext() {
         lookAheadPoints: 4,
         turnSlowStartRadians: 0.8,
         turnSlowMinFactor: 0.55,
-        courseChangeCooldownSeconds: 0.25
+        courseChangeCooldownSeconds: 0.25,
+        stuckDetectionEnabled: true,
+        stuckDetectionIntervalSeconds: 0.25,
+        stuckNoProgressSeconds: 1.5,
+        stuckMinDisplacement: 12,
+        stuckTriggerThrottle: 0.35,
+        stuckNearIslandPadding: 34,
+        stuckRecoveryDistance: 170,
+        stuckRecoveryMinSpeed: 18,
+        stuckRecoveryMaxSeconds: 4.5,
+        stuckRecoveryCooldownSeconds: 2.0,
+        stuckRecoveryTurnThrottle: 0.35,
+        stuckRecoveryCruiseThrottle: 0.85,
+        stuckRecoveryProbeDistance: 220,
+        stuckRecoveryReleasePadding: 75,
+        stuckRecoveryMaxAttempts: 4
       }}}
     },
     clamp: (v,a,b) => Math.max(a, Math.min(b,v)),
@@ -366,12 +382,88 @@ function runOnce(runIndex) {
     assert(navCount >= rawSteerCount, `fishing AI has ${rawSteerCount} direct steer calls and ${navCount} navigated calls`);
   }, 'known-gap');
 
-  test('Generic stuck-recovery logic exists', () => {
+  test('Generic stuck-recovery logic exists in shared Ship runtime', () => {
     const classStart = html.indexOf('class Ship{');
-    const classEnd = html.indexOf('class SeaCreature', classStart);
-    const shipSource = classStart >= 0 && classEnd > classStart ? html.slice(classStart, classEnd) : '';
-    assert(/stuck|stuckTimer|stuckTime|recovery|progress/i.test(shipSource), 'no generic stuck-recovery implementation detected in Ship runtime');
-  }, 'known-gap');
+    const shipSource = classStart >= 0 ? html.slice(classStart) : '';
+    assert(/stuckRecoveryActive/.test(shipSource) && /updateStuckRecoveryControl/.test(html), 'shared stuck-recovery state/control is missing');
+  });
+
+  test('Stuck recovery activates from repeated island collision with movement intent', () => {
+    ctx.islands=[island(400,300,120)];
+    const s2={x:275,y:300,hitRadius:35,heading:0,speed:8,throttle:0.8,state:'active',isPlayer:false,aiState:'fishing',
+      stuckSampleTimer:0,stuckLastSampleX:275,stuckLastSampleY:300,stuckTimer:0,stuckRecentCollisionTimer:0,stuckRecoveryCooldown:0,
+      stuckRecoveryActive:false,stuckRecoveryAttempt:0,stuckRecoveryMonitorTimer:0,stuckRecoveryTimer:0,stuckRecoveryStartX:275,stuckRecoveryStartY:300,stuckRecoveryHeading:0,
+      navRoute:[{x:100,y:100}],navIndex:0,navTarget:{x:100,y:100},navSourceTarget:{x:100,y:100},navReplanCooldown:0,navValidationTimer:0,navSteerIndex:0,navCourseChangeCooldown:0};
+    for(let i=0;i<8;i++) ctx.observeStuckState(s2,0.25,true);
+    assert(s2.stuckRecoveryActive,'recovery did not activate after sustained collision/low progress');
+    assert(s2.aiState==='fishing','recovery changed the AI state');
+  });
+
+  test('Stuck recovery moves the ship away without teleporting', () => {
+    ctx.islands=[island(400,300,120)];
+    const s2={x:275,y:300,hitRadius:35,heading:0,speed:0,maxSpeed:150,turnRate:1.5,throttle:0.8,turnInput:0,state:'active',isPlayer:false,aiState:'attack',
+      stuckSampleTimer:0,stuckLastSampleX:275,stuckLastSampleY:300,stuckTimer:0,stuckRecentCollisionTimer:0,stuckRecoveryCooldown:0,
+      stuckRecoveryActive:false,stuckRecoveryAttempt:0,stuckRecoveryMonitorTimer:0,stuckRecoveryTimer:0,stuckRecoveryStartX:275,stuckRecoveryStartY:300,stuckRecoveryHeading:0,
+      navRoute:null,navIndex:0,navTarget:null,navSourceTarget:null,navReplanCooldown:0,navValidationTimer:0,navSteerIndex:0,navCourseChangeCooldown:0};
+    for(let i=0;i<8;i++) ctx.observeStuckState(s2,0.25,true);
+    assert(s2.stuckRecoveryActive,'recovery did not activate');
+    const startX=s2.x,startY=s2.y; let moved=0;
+    for(let frame=0;frame<600;frame++){
+      const active=ctx.updateStuckRecoveryControl(s2,1/60); if(!active) break;
+      const targetSpeed=s2.throttle*s2.maxSpeed;
+      s2.speed+=(targetSpeed-s2.speed)*ctx.clamp(60*(1/60)/(s2.maxSpeed*0.6+1),0,1);
+      const turnFactor=0.35+0.65*ctx.clamp(Math.abs(s2.speed)/s2.maxSpeed,0,1);
+      s2.heading+=s2.turnInput*s2.turnRate*turnFactor*(1/60);
+      s2.x+=Math.cos(s2.heading)*s2.speed*(1/60); s2.y+=Math.sin(s2.heading)*s2.speed*(1/60);
+      moved=Math.hypot(s2.x-startX,s2.y-startY);
+      if(moved>=ctx.CONFIG.ships.ai.navigation.stuckRecoveryDistance) break;
+    }
+    assert(moved>=ctx.CONFIG.ships.ai.navigation.stuckRecoveryDistance,`recovery moved only ${moved.toFixed(1)} units`);
+    assert(s2.x!==startX||s2.y!==startY,'recovery did not move the ship');
+  });
+
+  test('Stuck recovery retries with an alternate escape heading after timeout', () => {
+    ctx.islands=[island(400,300,120)];
+    const s2={x:275,y:300,hitRadius:35,heading:0,speed:0,maxSpeed:150,turnRate:1.5,throttle:0.8,turnInput:0,state:'active',isPlayer:false,aiState:'attack',
+      stuckSampleTimer:0,stuckLastSampleX:275,stuckLastSampleY:300,stuckTimer:0,stuckRecentCollisionTimer:0,stuckRecoveryCooldown:0,
+      stuckRecoveryActive:true,stuckRecoveryAttempt:0,stuckRecoveryMonitorTimer:1,stuckRecoveryTimer:0,stuckRecoveryStartX:275,stuckRecoveryStartY:300,stuckRecoveryHeading:0};
+    const first=s2.stuckRecoveryHeading;
+    const active=ctx.updateStuckRecoveryControl(s2,1/60);
+    assert(active,'recovery did not remain active for alternate attempt');
+    assert(s2.stuckRecoveryAttempt===1,'recovery did not advance to alternate attempt');
+    assert(Number.isFinite(s2.stuckRecoveryHeading),'alternate recovery heading is invalid');
+    assert(Math.abs(ctx.angDiff(first,s2.stuckRecoveryHeading))>0.001,'alternate attempt reused the exact same heading');
+  });
+
+  test('Stuck detector ignores low progress in open water', () => {
+    ctx.islands=[];
+    const s2={x:275,y:300,hitRadius:35,heading:0,speed:0,throttle:0.8,state:'active',isPlayer:false,aiState:'patrol',
+      stuckSampleTimer:0,stuckLastSampleX:275,stuckLastSampleY:300,stuckTimer:0,stuckRecentCollisionTimer:0,stuckRecoveryCooldown:0,
+      stuckRecoveryActive:false,stuckRecoveryAttempt:0,stuckRecoveryMonitorTimer:0,stuckRecoveryTimer:0,stuckRecoveryStartX:275,stuckRecoveryStartY:300,stuckRecoveryHeading:0};
+    for(let i=0;i<20;i++) ctx.observeStuckState(s2,0.25,false);
+    assert(!s2.stuckRecoveryActive,'open-water ship incorrectly entered stuck recovery');
+  });
+
+  test('Stuck detector ignores deliberate zero-throttle stops', () => {
+    ctx.islands=[island(400,300,120)];
+    const s2={x:275,y:300,hitRadius:35,heading:0,speed:0,throttle:0,state:'active',isPlayer:false,aiState:'patrol',
+      stuckSampleTimer:0,stuckLastSampleX:275,stuckLastSampleY:300,stuckTimer:0,stuckRecentCollisionTimer:0,stuckRecoveryCooldown:0,
+      stuckRecoveryActive:false,stuckRecoveryAttempt:0,stuckRecoveryMonitorTimer:0,stuckRecoveryTimer:0,stuckRecoveryStartX:275,stuckRecoveryStartY:300,stuckRecoveryHeading:0};
+    for(let i=0;i<20;i++) ctx.observeStuckState(s2,0.25,false);
+    assert(!s2.stuckRecoveryActive,'deliberately stationary ship incorrectly entered stuck recovery');
+  });
+
+  test('Stuck recovery preserves AI state and clears patrol navigation safely', () => {
+    ctx.islands=[island(400,300,120)];
+    const s2={x:275,y:300,hitRadius:35,heading:0,speed:0,throttle:0.8,state:'active',isPlayer:false,aiState:'patrol',
+      stuckSampleTimer:0,stuckLastSampleX:275,stuckLastSampleY:300,stuckTimer:0,stuckRecentCollisionTimer:0,stuckRecoveryCooldown:0,
+      stuckRecoveryActive:false,stuckRecoveryAttempt:0,stuckRecoveryMonitorTimer:0,stuckRecoveryTimer:0,stuckRecoveryStartX:275,stuckRecoveryStartY:300,stuckRecoveryHeading:0,
+      navRoute:[{x:500,y:200}],navIndex:0,navTarget:{x:500,y:200},navSourceTarget:{x:500,y:200},navReplanCooldown:0,navValidationTimer:0,navSteerIndex:0,navCourseChangeCooldown:0};
+    for(let i=0;i<8;i++) ctx.observeStuckState(s2,0.25,true);
+    assert(s2.stuckRecoveryActive,'recovery did not activate');
+    assert(s2.navRoute===null&&s2.navIndex===0,'patrol navigation route was not cleared');
+    assert(s2.aiState==='patrol','recovery changed patrol AI state');
+  });
 
   return { runIndex, results };
 }

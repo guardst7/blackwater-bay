@@ -6,15 +6,15 @@ This document tracks the island-navigation work as a sequence of small, verifiab
 
 ## Current status
 
-Milestone 1 was playtested after its initial implementation and required a corrective revision. The status below reflects the corrected implementation.
+Milestone 1 was playtested after its initial implementation and required a corrective revision. The status below reflects the corrected implementation through Milestone 3.
 
 | Milestone | Status | Purpose |
 |---|---|---|
 | 1 | **[x] COMPLETE** | Shared island-aware routing for merchant/warship patrol destinations |
 | 2 | **[x] COMPLETE** | Patrol naturalness and regression tuning |
-| 3 | **[ ] NOT STARTED** | Merchant/warship attack and flee integration |
-| 4 | **[ ] NOT STARTED** | Fishing-vessel fish-school and existing-dock integration |
-| 5 | **[ ] NOT STARTED** | Stuck detection and alternate-route recovery |
+| 3 | **[x] COMPLETE** | Universal stuck detection and recovery safety net |
+| 4 | **[ ] NOT STARTED** | Merchant/warship attack and flee integration |
+| 5 | **[ ] NOT STARTED** | Fishing-vessel fish-school and existing-dock integration |
 | 6 | **[ ] NOT STARTED** | Full navigation stress/regression suite |
 
 ---
@@ -62,7 +62,7 @@ Add a shared navigation layer beneath the existing AI patrol state. The planner 
 - [ ] attack-state routing;
 - [ ] merchant flee routing;
 - [ ] fishing-vessel routing;
-- [ ] stuck detection;
+- [x] stuck detection;
 - [ ] long-run stress testing;
 - [ ] final visual/naturalness tuning.
 
@@ -97,7 +97,42 @@ Verify that island-aware patrol still looks like ships naturally sailing around 
 
 ---
 
-## Milestone 3 — Merchant/warship combat-state integration
+## Milestone 3 — Universal stuck detection and recovery
+
+**Status: [x] COMPLETE**
+
+### Goal
+
+Provide a shared fail-safe for any AI ship that becomes physically trapped or makes little progress near an island, regardless of whether its current AI state is patrol, attack, flee, or fishing.
+
+### Implementation checklist
+
+- [x] Add shared stuck tracking to the `Ship` runtime.
+- [x] Detect low displacement only when the ship has active movement intent.
+- [x] Restrict activation to island-proximate situations.
+- [x] Treat repeated island collision as evidence of a stuck condition.
+- [x] Select a measured escape heading from nearby island geometry.
+- [x] Use existing steering and movement physics during recovery.
+- [x] Require actual displacement from the recovery start point before declaring recovery complete.
+- [x] Try alternate escape headings after recovery timeout.
+- [x] Clear patrol route state so patrol can safely replan.
+- [x] Preserve attack/flee/fishing state and destinations.
+- [x] Add automated activation and escape tests.
+- [x] Preserve Milestones 1–2 performance behavior.
+
+### Acceptance tests
+
+- [x] A ship repeatedly colliding with an island activates recovery.
+- [x] A ship making insufficient progress near an island activates recovery without requiring a collision every frame.
+- [x] Recovery uses turning/throttle controls rather than teleportation.
+- [x] Recovery moves the ship by a configured distance.
+- [x] Recovery can select an alternate heading after a timeout.
+- [x] Normal patrol/attack/flee/fishing state is not rewritten by recovery.
+- [x] Existing Milestone 1–2 navigation tests remain green.
+
+---
+
+## Milestone 4 — Merchant/warship combat-state integration
 
 **Status: [ ] NOT STARTED**
 
@@ -116,7 +151,7 @@ Extend island-aware routing to existing warship attack positioning and merchant 
 
 ---
 
-## Milestone 4 — Fishing-vessel navigation integration
+## Milestone 5 — Fishing-vessel navigation integration
 
 **Status: [ ] NOT STARTED**
 
@@ -132,25 +167,6 @@ Route fishing vessels reliably between moving fish schools and the game's existi
 - [ ] Existing dock repair/player interaction remains unchanged.
 - [ ] Unloading still completes at the existing dock.
 - [ ] A completed unload returns the fishing vessel to school search.
-
----
-
-## Milestone 5 — Stuck detection and recovery
-
-**Status: [ ] NOT STARTED**
-
-### Goal
-
-Give ships an explicit recovery mechanism for rare cases where routing/collision still leaves them making little progress.
-
-### Acceptance criteria
-
-- [ ] Detect low displacement over a configurable interval while throttle is active.
-- [ ] Discard invalid or ineffective routes.
-- [ ] Replan from the ship's current position.
-- [ ] Try an alternate route when the first route repeatedly fails.
-- [ ] Avoid teleportation or arbitrary position jumps.
-- [ ] Recover fishing vessels so they can resume their fishing/dock cycle.
 
 ---
 
