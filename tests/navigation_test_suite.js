@@ -49,7 +49,11 @@ function makeContext() {
         validationIntervalSeconds: 0.55,
         relevanceCorridorPadding: 260,
         maxRelevantIslands: 6,
-        ringOffset: 18
+        ringOffset: 40,
+        lookAheadPoints: 4,
+        turnSlowStartRadians: 0.8,
+        turnSlowMinFactor: 0.55,
+        courseChangeCooldownSeconds: 0.25
       }}}
     },
     clamp: (v,a,b) => Math.max(a, Math.min(b,v)),
@@ -139,6 +143,46 @@ function simulateSteering(ctx, start, target, islands, options = {}) {
     if (Math.abs(sh.x) > 100000 || Math.abs(sh.y) > 100000) break;
   }
   return { ship: sh, frames, collisions, minTargetDistance, reached: minTargetDistance <= (options.arrivalDistance ?? 20) };
+}
+
+function simulatePatrolSequence(ctx, start, targets, islands, options = {}) {
+  ctx.islands = islands;
+  const sh = Object.assign({
+    x:start.x, y:start.y, hitRadius:options.hitRadius ?? 35,
+    heading:options.heading ?? 0, speed:0, maxSpeed:options.maxSpeed ?? 150,
+    turnRate:options.turnRate ?? 1.5, navRoute:null, navIndex:0, navTarget:null,
+    navSourceTarget:null, navReplanCooldown:0, navValidationTimer:0,
+    navSteerIndex:0, navCourseChangeCooldown:0,
+    steerToward(tx,ty,dt,throttleScale){
+      const desired=Math.atan2(ty-this.y,tx-this.x);
+      const diff=ctx.angDiff(this.heading,desired);
+      this.turnInput=ctx.clamp(diff*2.2,-1,1);
+      this.throttle=Math.max(0,Math.min(1,throttleScale))*(Math.abs(diff)>2.4?0.3:1);
+    }
+  }, options.ship || {});
+  const dt=1/60;
+  const maxFramesPerLeg=options.maxFramesPerLeg ?? 2400;
+  let collisions=0;
+  const legs=[];
+  for(const target of targets){
+    let reached=false;
+    let frames=0;
+    for(;frames<maxFramesPerLeg;frames++){
+      ctx.steerTowardNavigated(sh,target,dt,options.throttle ?? 0.55);
+      const targetSpeed=sh.throttle*sh.maxSpeed;
+      sh.speed += (targetSpeed-sh.speed)*ctx.clamp(60*dt/(sh.maxSpeed*0.6+1),0,1);
+      const turnFactor=0.35+0.65*ctx.clamp(Math.abs(sh.speed)/sh.maxSpeed,0,1);
+      sh.heading += sh.turnInput*sh.turnRate*turnFactor*dt;
+      const nx=sh.x+Math.cos(sh.heading)*sh.speed*dt;
+      const ny=sh.y+Math.sin(sh.heading)*sh.speed*dt;
+      if(islands.some(isl=>ctx.pointInsideExpandedIsland(nx,ny,isl,ctx.navigationClearance(sh)))) collisions++;
+      sh.x=nx; sh.y=ny;
+      if(Math.hypot(sh.x-target.x,sh.y-target.y)<(options.arrivalDistance??28)){reached=true;break;}
+    }
+    legs.push({target,frames,reached,x:sh.x,y:sh.y});
+    if(!reached) break;
+  }
+  return {ship:sh,collisions,legs,reachedAll:legs.length===targets.length&&legs.every(x=>x.reached)};
 }
 
 // A tiny source-inspection helper catches future regressions where attack/fishing
@@ -251,6 +295,60 @@ function runOnce(runIndex) {
       checked++;
     }
     assert(checked >= 70, `only ${checked}/100 randomized cases produced routes; expected at least 70`);
+  });
+
+  test('Patrol detour chooses a stable side of a blocking island', () => {
+    ctx.islands=[island(400,300,130)];
+    const r=ctx.planIslandAwareRoute(sh,{x:90,y:300},{x:710,y:300});
+    assert(r && r.length>=2, 'blocked patrol should have intermediate route points');
+    const sides=r.slice(0,-1).map(p=>Math.sign(p.y-300)).filter(v=>v!==0);
+    assert(sides.length>0, 'detour has no identifiable obstacle side');
+    assert(sides.every(v=>v===sides[0]), 'patrol detour switches obstacle side');
+  });
+
+  test('Navigation lookahead skips only already-visible safe route points', () => {
+    ctx.islands=[island(400,300,120)];
+    const sh2=Object.assign(ship(),{x:100,y:300,navIndex:0,navSteerIndex:0,navRoute:ctx.planIslandAwareRoute(sh,{x:100,y:300},{x:700,y:300})});
+    assert(sh2.navRoute && sh2.navRoute.length>=2, 'fixture route missing');
+    const chosen=ctx.chooseNavigationLookaheadPoint(sh2);
+    assert(chosen && chosen.index>=0, 'lookahead point not selected');
+    for(let i=sh2.navIndex+1;i<=chosen.index;i++){
+      assert(ctx.segmentClearForShip({x:sh2.x,y:sh2.y},sh2.navRoute[i],sh2), 'lookahead selected an unsafe point');
+    }
+  });
+
+  test('Navigation slows throttle before meaningful patrol turns', () => {
+    const s2={x:0,y:0,heading:0,speed:40,maxSpeed:150,turnRate:1.5,hitRadius:35,steerToward(tx,ty,dt,scale){this.receivedScale=scale;}};
+    ctx.steerTowardNavigatedPoint(s2,{x:0,y:-100},1/60,0.55);
+    assert(s2.receivedScale<0.55, `turn easing did not reduce throttle: ${s2.receivedScale}`);
+    assert(s2.receivedScale>0.3, `turn easing reduced throttle too aggressively: ${s2.receivedScale}`);
+  });
+
+  test('Long patrol sequence remains stable across multiple destinations', () => {
+    const patrolIslands=[
+      island(430,330,125,0.18),
+      island(720,500,145,0.22),
+      island(470,720,115,0.16)
+    ];
+    const targets=[{x:860,y:330},{x:260,y:650},{x:900,y:780},{x:220,y:220},{x:930,y:250}];
+    const sim=simulatePatrolSequence(ctx,{x:90,y:330},targets,patrolIslands,{maxFramesPerLeg:2600});
+    assert(sim.collisions===0, `long patrol sequence entered an island ${sim.collisions} times`);
+    assert(sim.reachedAll, `long patrol sequence failed on leg ${sim.legs.length+1}`);
+  });
+
+  test('M2 navigation steering remains lightweight after tuning', () => {
+    ctx.islands=[island(400,300,120)];
+    const ships=Array.from({length:6},(_,i)=>({
+      x:90, y:160+i*45, hitRadius:35, heading:0, speed:0, maxSpeed:150, turnRate:1.5,
+      navRoute:null,navIndex:0,navTarget:null,navSourceTarget:null,navReplanCooldown:0,navValidationTimer:0,navSteerIndex:0,navCourseChangeCooldown:0,
+      steerToward(tx,ty,dt,scale){const desired=Math.atan2(ty-this.y,tx-this.x);const diff=ctx.angDiff(this.heading,desired);this.turnInput=ctx.clamp(diff*2.2,-1,1);this.throttle=scale*(Math.abs(diff)>2.4?0.3:1);}
+    }));
+    const t0=process.hrtime.bigint();
+    for(let frame=0;frame<1800;frame++){
+      for(const s2 of ships) ctx.steerTowardNavigated(s2,{x:750,y:330},1/60,0.55);
+    }
+    const ms=Number(process.hrtime.bigint()-t0)/1e6;
+    assert(ms<500, `1800×6 navigation steering calls took ${ms.toFixed(1)} ms`);
   });
 
   // Current known integration gaps. These are reported instead of failing by

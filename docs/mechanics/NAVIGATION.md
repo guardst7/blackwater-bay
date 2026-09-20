@@ -9,7 +9,7 @@ This build is a corrective revision of Milestone 1 after playtesting exposed two
 As of this build:
 
 - **Milestone 1 — Shared island-aware patrol routing: COMPLETE**
-- Milestone 2 — Patrol naturalness/regression tuning: NOT STARTED
+- **Milestone 2 — Patrol naturalness/regression tuning: COMPLETE**
 - Milestone 3 — Merchant/warship combat-state integration: NOT STARTED
 - Milestone 4 — Fishing-vessel navigation integration: NOT STARTED
 - Milestone 5 — Stuck detection and recovery: NOT STARTED
@@ -116,7 +116,66 @@ The following states are not yet routed through the new planner:
 
 Those integrations belong to later milestones so regressions can be isolated.
 
-## 9. Failure behavior in Milestone 1
+
+## 9. Milestone 2 — Patrol naturalness and regression tuning
+
+Milestone 2 keeps the Milestone 1 route geometry and existing patrol destination selection, but changes how the ship follows an already-planned patrol route so the motion reads more naturally.
+
+### 9.1 Visible-point lookahead
+
+A patrol ship may steer toward the furthest existing route point that is directly visible and safe from its current position, up to `lookAheadPoints`. This does **not** create a new shortcut outside the planned route. Every selected lookahead target is already part of the collision-safe route.
+
+The purpose is to avoid a ship making a hard course change at every graph point when the next two or three points are already safely visible.
+
+Lookahead is refreshed on the same throttled cadence as active-route validation rather than every frame. This preserves the Milestone 1 performance correction.
+
+### 9.2 Course-change stabilization
+
+The selected lookahead index is retained briefly using `courseChangeCooldownSeconds`. A ship may immediately fall back to an earlier route point when safety requires it, but it does not repeatedly alternate between forward lookahead choices solely because of small heading/visibility changes.
+
+### 9.3 Turn-aware throttle easing
+
+When a navigation target requires a meaningful heading change, the navigation layer reduces the throttle sent to the existing `Ship.steerToward()` function. The ship therefore slows before sharper patrol turns rather than entering the turn at its full patrol throttle.
+
+This is still steering through the existing movement physics: navigation does not directly modify position, velocity, or turn rate.
+
+Current tuning:
+
+```text
+lookAheadPoints = 4
+ringOffset = 40
+turnSlowStartRadians = 0.8
+turnSlowMinFactor = 0.55
+courseChangeCooldownSeconds = 0.25
+```
+
+The increased `ringOffset` gives the ship a wider berth around island coastlines. This compensates for the fact that real ship motion follows a turning arc rather than the mathematically exact polyline used by the planner.
+
+### 9.4 Patrol naturalness rules
+
+A future refactor must preserve these rules:
+
+- open-water patrols remain direct;
+- blocked patrols keep a stable obstacle side;
+- ships do not intentionally hug the coastline;
+- route lookahead may only target an already-safe planned point;
+- lookahead is throttled and must not reintroduce per-frame graph/visibility workloads;
+- throttle easing only affects navigation steering, not the underlying ship physics constants;
+- existing `pickWaypoint()` behavior remains authoritative for choosing patrol destinations.
+
+### 9.5 Milestone 2 acceptance
+
+Milestone 2 is complete when:
+
+- [x] Open-water patrol remains direct.
+- [x] Single-island patrol chooses a stable side.
+- [x] Existing route points may be safely skipped through visible lookahead.
+- [x] Ships reduce throttle before meaningful navigation turns.
+- [x] Multi-destination patrol simulations complete without island entry.
+- [x] The navigation steering workload remains lightweight after tuning.
+- [x] The existing patrol waypoint selection remains unchanged.
+
+## 10. Failure behavior in Milestone 1
 
 A failed route plan must **never** send a patrol ship directly toward a blocked target. The corrective implementation now follows this order:
 
@@ -127,7 +186,7 @@ A failed route plan must **never** send a patrol ship directly toward a blocked 
 
 Milestone 5 will still add longer-lived stuck detection and alternate-route recovery for unusual cases.
 
-## 10. Performance behavior
+## 11. Performance behavior
 
 Milestone 1 uses:
 
@@ -160,7 +219,7 @@ The initial Milestone 1 build was rejected during playtesting because ships coul
 
 These are tuning values, not new gameplay mechanics.
 
-## 11. Preservation requirements
+## 12. Preservation requirements
 
 A future refactor must preserve:
 
@@ -175,7 +234,7 @@ A future refactor must preserve:
 - no changes to cannon targeting or broadside logic;
 - fishing-vessel AI remains unchanged until its dedicated milestone.
 
-## 12. Acceptance criteria for Milestone 1
+## 13. Acceptance criteria for Milestone 1
 
 Milestone 1 is complete when all of the following are true:
 
@@ -190,7 +249,7 @@ Milestone 1 is complete when all of the following are true:
 - [x] JavaScript syntax validation passes.
 - [x] External and embedded configuration remain synchronized.
 
-## 13. Future milestone requirements
+## 14. Future milestone requirements
 
 ### Milestone 2 — Patrol naturalness/regression tuning
 Tune route geometry and verify that merchant/warship patrol remains visually natural.

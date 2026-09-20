@@ -548,7 +548,9 @@ Conditions and payout are documented fully in `PLUNDERING.md`.
 
 A waypoint is replaced when the current one is within 120 units.
 
-Milestone 1 adds an island-aware route-planning layer beneath this existing destination selection. When a patrol destination is unobstructed, the ship still steers directly to it. When an island blocks the direct segment, the navigation layer supplies safe intermediate points around the islands and the existing `steerToward()` function follows them. Attack, flee, and fishing navigation are intentionally outside Milestone 1.
+Milestone 1 adds an island-aware route-planning layer beneath this existing destination selection. When a patrol destination is unobstructed, the ship still steers directly to it. When an island blocks the direct segment, the navigation layer supplies safe intermediate points around the islands and the existing `steerToward()` function follows them.
+
+Milestone 2 adds bounded visible-point lookahead and turn-aware throttle easing to patrol route following. These are navigation-steering aids only: they do not replace `steerToward()`, alter ship physics constants, or apply to attack/flee/fishing states until those later milestones are implemented. The patrol ring offset is 40 world units in the current tuning so the ship has additional clearance while following a turning arc.
 
 ## 20. Enemy spawn safety
 

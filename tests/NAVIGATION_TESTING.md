@@ -4,7 +4,7 @@
 
 This directory contains a repeatable navigation test harness that runs against the **actual navigation code embedded in `Blackwater_Bay.html`**. It is intended to reduce the amount of manual testing required when navigation behavior changes.
 
-The harness does not replace human visual playtesting. It provides deterministic regression coverage for geometry, routing, steering, performance, and known integration gaps.
+The harness does not replace human visual playtesting. It provides deterministic regression coverage for geometry, routing, patrol steering, performance, and known integration gaps.
 
 ## Requirements
 
@@ -70,9 +70,14 @@ The suite currently covers:
 8. steering simulation around an island;
 9. direct-route performance;
 10. deterministic randomized routing fuzzing;
-11. warship attack integration status;
-12. fishing-vessel navigation integration status;
-13. generic stuck-recovery implementation status.
+11. patrol detour obstacle-side stability;
+12. safe visible-point lookahead;
+13. turn-aware patrol throttle easing;
+14. multi-destination patrol simulation;
+15. tuned navigation steering performance;
+16. warship attack integration status;
+17. fishing-vessel navigation integration status;
+18. generic stuck-recovery implementation status.
 
 ## Interpreting the known gaps
 
@@ -99,3 +104,9 @@ For every navigation route, verify **every segment** with `segmentClearForShip()
 ## Important architectural rule
 
 The suite extracts the navigation implementation from the live HTML rather than copying the implementation into a second production source file. That keeps the automated tests tied to the actual code that the game runs.
+
+## Milestone 2 regression expectations
+
+Milestone 2 adds patrol-following behavior without changing the patrol destination selector. The suite therefore treats the following as required: stable obstacle-side choice, safe lookahead, turn-aware throttle easing, multi-destination patrol completion, and lightweight steering cost.
+
+The standard suite should continue to report the three later-stage `KNOWN_GAP` items until Milestones 3–5 implement those systems. A `FAIL` in any Milestone 1 or Milestone 2 case is a regression that should be investigated before progressing to the next navigation milestone.

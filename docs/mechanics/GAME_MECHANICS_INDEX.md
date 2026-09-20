@@ -31,7 +31,7 @@ When the prose documentation and the live implementation disagree, **the live im
 | `WILDLIFE.md` | Whale/dolphin spawning, ambient state machines, fish schools, rage trigger, ramming damage, reset semantics |
 | `VILLAGERS.md` | Village generation, hut/tent/campfire state, village alerting, archer projectiles, damage, stand-down rules |
 | `MONEY.md` | Gold ledger, sources, payout formulas, floating-gold/UI behavior, what gold does not do |
-| `NAVIGATION.md` | Island-aware navigation architecture, patrol routing, route planning, smoothing, recovery, and milestone status |
+| `NAVIGATION.md` | Island-aware navigation architecture, patrol routing, route planning, patrol naturalness tuning, recovery, and milestone status |
 | `NAVIGATION_MILESTONES.md` | Navigation implementation milestones and checked completion criteria |
 
 ## Core cross-system invariants

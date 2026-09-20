@@ -212,3 +212,16 @@ The moving-ship renderer intentionally does not use a vertical/three-quarter pro
 ### Fishing vessels
 
 `spawning.fishingVessels` controls the fishing-boat population, school approach/pass distances, fish cargo capacity, net/unload animation timing, per-pass catch amounts, and fishing-net visual tuning (`netTrailLengthFactor` and `netSpreadFactor`). `ships.fishing` holds the shared Ship stats. `ships.visual.fishing` points to the true top-down `assets/ships/fishing.png` sprite. The old three-line static ship wake overlay is intentionally not configurable because it is disabled; wake particles remain part of the shared movement renderer.
+
+
+## Navigation tuning (Milestones 1–2)
+
+The runtime navigation settings under `ships.ai.navigation` include:
+
+- `lookAheadPoints`: maximum number of existing safe route points that patrol steering may look ahead to;
+- `turnSlowStartRadians`: heading error at which navigation begins reducing throttle;
+- `turnSlowMinFactor`: minimum navigation throttle factor at a 180° course error;
+- `courseChangeCooldownSeconds`: minimum time between forward lookahead target changes;
+- `ringOffset`: extra clearance beyond the ship collision envelope for route-ring points.
+
+Current values are documented in `NAVIGATION.md`. These values affect AI route following and do not change the base ship movement physics.

@@ -98,7 +98,11 @@ The ship renderer uses wake particles rather than long static three-line wake st
 
 Patrol navigation now has a dedicated routing layer between AI destination selection and `Ship.steerToward()`. The layer is direct-route-first: unobstructed patrol targets remain direct, while island-blocked targets are routed through safe candidate points generated from the existing irregular coastline model. The corrective Milestone 1 revision limits graph construction to islands near the blocked corridor, validates active routes periodically rather than every frame, and never falls back to direct steering into a blocked target. An actual island collision invalidates the active route so the next AI update can replan from the pushed-out position. Route planning does not replace ship physics, does not teleport vessels, and does not bypass `islandCollision()`.
 
-Milestone 1 is intentionally limited to the shared patrol path. Warship attack, merchant flee, and fishing-vessel destinations remain on their existing steering paths until their later navigation milestones are approved and implemented. See `docs/mechanics/NAVIGATION.md` and `docs/mechanics/NAVIGATION_MILESTONES.md`.
+## 6b. Patrol naturalness tuning (Milestone 2)
+
+Patrol route following uses bounded lookahead across already-safe route points and turn-aware throttle easing. Lookahead is refreshed on the same throttled cadence as route validation and a short course-change cooldown prevents rapid forward/backward target switching. A patrol ship slows before meaningful course corrections, while the existing `Ship.steerToward()` and movement physics remain authoritative. The current island ring offset is 40 world units to provide additional turning clearance.
+
+Milestones 1 and 2 are intentionally limited to the shared patrol path. Warship attack, merchant flee, and fishing-vessel destinations remain on their existing steering paths until their later navigation milestones are approved and implemented. See `docs/mechanics/NAVIGATION.md` and `docs/mechanics/NAVIGATION_MILESTONES.md`.
 
 ## 7. `SeaCreature` class — whales & dolphins
 

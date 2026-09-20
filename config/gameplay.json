@@ -408,7 +408,11 @@
                 "validationIntervalSeconds": 0.55,
                 "relevanceCorridorPadding": 260,
                 "maxRelevantIslands": 6,
-                "ringOffset": 18
+                "ringOffset": 40,
+                "lookAheadPoints": 4,
+                "turnSlowStartRadians": 0.8,
+                "turnSlowMinFactor": 0.55,
+                "courseChangeCooldownSeconds": 0.25
             }
         },
         "defaults": {

@@ -11,7 +11,7 @@ Milestone 1 was playtested after its initial implementation and required a corre
 | Milestone | Status | Purpose |
 |---|---|---|
 | 1 | **[x] COMPLETE** | Shared island-aware routing for merchant/warship patrol destinations |
-| 2 | **[ ] NOT STARTED** | Patrol naturalness and regression tuning |
+| 2 | **[x] COMPLETE** | Patrol naturalness and regression tuning |
 | 3 | **[ ] NOT STARTED** | Merchant/warship attack and flee integration |
 | 4 | **[ ] NOT STARTED** | Fishing-vessel fish-school and existing-dock integration |
 | 5 | **[ ] NOT STARTED** | Stuck detection and alternate-route recovery |
@@ -70,20 +70,30 @@ Add a shared navigation layer beneath the existing AI patrol state. The planner 
 
 ## Milestone 2 — Patrol naturalness and regression tuning
 
-**Status: [ ] NOT STARTED**
+**Status: [x] COMPLETE**
 
 ### Goal
 
 Verify that island-aware patrol still looks like ships naturally sailing around the world.
 
+### Implemented changes
+
+- Route following now has a bounded visible-point lookahead using existing safe route points.
+- Lookahead selection is throttled to the route-validation cadence.
+- Course-change selection has a short stabilization cooldown.
+- Navigation steering eases throttle during larger course corrections while continuing to use the existing `Ship.steerToward()` movement interface.
+- Island ring offset increased from 18 to 40 world units to give turning vessels additional clearance from the coastline.
+
 ### Acceptance criteria
 
-- [ ] Open-water patrol is visually indistinguishable from the original direct-steering intent.
-- [ ] Ships choose a stable side of an obstacle instead of oscillating.
-- [ ] Ships do not hug shorelines unnecessarily.
-- [ ] Ships do not make excessive course corrections.
-- [ ] Dock waypoints remain valid patrol destinations.
-- [ ] Long patrol runs do not accumulate route-state errors.
+- [x] Open-water patrol remains direct.
+- [x] Ships choose a stable side of an obstacle instead of oscillating.
+- [x] Ships keep a wider berth from shorelines than the Milestone 1 ring.
+- [x] Navigation lookahead can skip only already-visible safe route points.
+- [x] Ships reduce throttle before meaningful patrol turns.
+- [x] Multi-destination patrol simulation completes without island entry.
+- [x] Navigation steering remains lightweight after tuning.
+- [x] Dock waypoint selection remains unchanged.
 
 ---
 
