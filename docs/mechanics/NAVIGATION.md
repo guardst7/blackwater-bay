@@ -12,7 +12,7 @@ As of this build:
 - **Milestone 2 — Patrol naturalness/regression tuning: COMPLETE**
 - Milestone 3 — Universal stuck detection and recovery: COMPLETE
 - Milestone 4 — Merchant/warship combat-state integration: COMPLETE
-- Milestone 5 — Fishing-vessel navigation integration: NOT STARTED
+- **Milestone 5 — Fishing-vessel navigation integration: COMPLETE**
 - Milestone 6 — Full navigation stress/regression suite: NOT STARTED
 
 This document describes the intended navigation architecture. `Blackwater_Bay.html` remains the runtime source of truth.
@@ -383,8 +383,10 @@ Tune route geometry and verify that merchant/warship patrol remains visually nat
 ### Milestone 4 — Merchant/warship combat integration — COMPLETE
 Route existing attack orbit targets and merchant flee targets without rewriting combat logic.
 
-### Milestone 5 — Fishing-vessel integration
+### Milestone 5 — Fishing-vessel integration — COMPLETE
 Route fish-school and existing-dock destinations while preserving the fishing state machine.
+
+Milestone 5 routes fishing-vessel movement through the shared navigator for search fallback, moving fish-school approach, net deployment, fishing passes, existing-dock approach, and damaged-vessel flee behavior. Moving school targets use the existing throttled dynamic-target bridge. The existing dock repair interaction remains separate and unchanged.
 
 ### Milestone 6 — Stress/regression suite
 Exercise narrow passages, adjacent islands, state transitions, collisions, ramming, sinking, and long-running fishing cycles.

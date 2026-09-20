@@ -14,7 +14,7 @@ Milestone 1 was playtested after its initial implementation and required a corre
 | 2 | **[x] COMPLETE** | Patrol naturalness and regression tuning |
 | 3 | **[x] COMPLETE** | Universal stuck detection and recovery safety net |
 | 4 | **[x] COMPLETE** | Merchant/warship attack and flee integration |
-| 5 | **[ ] NOT STARTED** | Fishing-vessel fish-school and existing-dock integration |
+| 5 | **[x] COMPLETE** | Fishing-vessel fish-school and existing-dock integration |
 | 6 | **[ ] NOT STARTED** | Full navigation stress/regression suite |
 
 ---
@@ -174,20 +174,46 @@ Extend island-aware routing to existing warship attack positioning and merchant 
 
 ## Milestone 5 — Fishing-vessel navigation integration
 
-**Status: [ ] NOT STARTED**
+**Status: [x] COMPLETE**
 
 ### Goal
 
-Route fishing vessels reliably between moving fish schools and the game's existing docks.
+Route fishing vessels reliably between moving fish schools and the game's existing docks while preserving the existing fishing state machine and merchant-equivalent ship mechanics.
 
-### Acceptance criteria
+### Implementation checklist
 
-- [ ] Fish-school approach can route around islands.
-- [ ] Fishing passes are not redirected off their intended school path unless necessary for safety.
-- [ ] Full fishing boats can reach the nearest existing dock.
-- [ ] Existing dock repair/player interaction remains unchanged.
-- [ ] Unloading still completes at the existing dock.
-- [ ] A completed unload returns the fishing vessel to school search.
+- [x] Route fishing-vessel search fallback waypoints through shared island-aware navigation.
+- [x] Route fish-school approach targets through the shared dynamic navigator.
+- [x] Route net-deployment pass targets through the shared dynamic navigator.
+- [x] Route active fishing-pass targets through the shared dynamic navigator.
+- [x] Refresh moving-school targets on the established throttled dynamic-target cadence instead of rebuilding routes every frame.
+- [x] Route the full-hold destination to the nearest existing dock through shared island-aware navigation.
+- [x] Preserve the existing dock array and dock geometry.
+- [x] Preserve player dock repair and interaction behavior.
+- [x] Keep fishing unloading as an AI-only path separate from `tryInteract()`.
+- [x] Route fishing-vessel flee behavior through shared dynamic navigation.
+- [x] Clear stale navigation state between fishing substates so a prior school/dock route cannot leak into the next destination.
+- [x] Preserve the universal Milestone 3 stuck-recovery safety net underneath fishing navigation.
+
+### Acceptance tests
+
+- [x] Fishing-vessel destination states contain no direct `ship.steerToward()` bypasses.
+- [x] School approach uses dynamic island-aware navigation.
+- [x] Net deployment uses dynamic island-aware navigation.
+- [x] Fishing pass uses dynamic island-aware navigation.
+- [x] Dock approach uses shared island-aware navigation.
+- [x] Search fallback waypoints use shared navigation.
+- [x] Fishing-vessel flee uses dynamic island-aware navigation.
+- [x] A synthetic fishing destination blocked by an island produces a safe route.
+- [x] All Milestones 1–4 navigation tests remain green.
+
+### Explicitly preserved
+
+- [x] Fish schools remain independent wildlife/resource objects.
+- [x] Fish-school catch amounts and hold capacity are unchanged.
+- [x] Existing dock repair remains a player interaction only.
+- [x] Existing unloading animation and cargo reset behavior remain unchanged.
+- [x] Fishing vessels do not gain intentional ramming or combat behavior.
 
 ---
 

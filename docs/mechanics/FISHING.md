@@ -97,6 +97,58 @@ E / right click
 
 Fishing unloading is an AI update path and never executes through `tryInteract()`. Therefore it cannot interfere with player repair.
 
+
+## 6a. Fishing-vessel navigation (Milestone 5)
+
+Fishing vessels now use the same shared island-aware navigation layer used by merchant and warship states. Navigation determines the safe path to a fishing destination; the fishing state machine remains responsible for choosing the destination and deciding when the vessel changes state.
+
+### Search fallback
+
+When no fish school is selected, the fishing vessel may use a normal random/dock-style waypoint. That waypoint is routed through `steerTowardNavigated()` rather than direct steering.
+
+### Moving fish-school targets
+
+The following states use the dynamic navigator because the fish school moves:
+
+```text
+approachSchool
+deployingNets
+fishingPass
+```
+
+The school-derived target is refreshed through the existing dynamic-target cadence (`dynamicTargetRefreshSeconds` / `dynamicTargetRefreshDistance`). The route is therefore allowed to remain stable between refreshes rather than being rebuilt every frame.
+
+The vessel's intended pass direction and the existing fishing-pass geometry remain authoritative. Navigation changes only the safe path needed to reach the current pass target. It does not redirect the vessel to a different school or change the amount of fish caught.
+
+### Existing-dock destination
+
+When the hold reaches capacity, the fishing vessel chooses the nearest existing dock and routes to `dock.cx/dock.cy` using `steerTowardNavigated()`. No fishing-specific docks are created.
+
+The existing player repair interaction continues to use `nearestDock()` and `tryInteract()` unchanged. Fishing unloading remains separate from that interaction path.
+
+### Damaged fishing vessels
+
+Fishing vessels use the shared merchant-like flee response when damaged. The flee destination is passed through the dynamic navigator so an intervening island does not force the vessel directly into land.
+
+### Navigation and stuck recovery
+
+Milestone 3 stuck recovery remains underneath fishing navigation. If a fishing vessel nevertheless becomes physically trapped near an island, the shared recovery controller may temporarily override fishing steering, move the vessel to measured safe clearance, and then return control to the fishing AI state.
+
+### Navigation preservation rules
+
+A future refactor must keep:
+
+- `fishingState` as the fishing state-machine authority;
+- `targetSchool` and `targetDock` ownership in the fishing AI;
+- existing catch-per-pass rules;
+- existing 120-fish hold capacity;
+- existing dock unloading behavior;
+- shared `Ship` movement physics;
+- shared `islandCollision()` as the physical land authority;
+- dynamic target throttling;
+- universal stuck recovery;
+- no intentional ramming objective.
+
 ## 7. Merchant-equivalent functionality
 
 Where relevant, fishing vessels reuse merchant conventions:

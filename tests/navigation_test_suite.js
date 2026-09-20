@@ -367,8 +367,7 @@ function runOnce(runIndex) {
     assert(ms<500, `1800×6 navigation steering calls took ${ms.toFixed(1)} ms`);
   });
 
-  // Milestone 4 integration checks. Fishing remains the only deliberate
-  // navigation integration gap until Milestone 5.
+  // Milestone 4/5 integration checks.
   const attackBlock = sourceBetween("} else if(this.aiState==='attack')", "} else if(this.aiState==='flee')");
   test('Warship attack branch routes orbit targets through navigation', () => {
     assert(/steerTowardNavigatedDynamic\(this/.test(attackBlock), 'attack branch is not using dynamic island-aware navigation');
@@ -411,9 +410,41 @@ function runOnce(runIndex) {
   const fishingBlock = sourceBetween('function updateFishingVesselAI', 'class Ship');
   test('Fishing vessel destination states use shared navigation', () => {
     const rawSteerCount = (fishingBlock.match(/ship\.steerToward\(/g) || []).length;
-    const navCount = (fishingBlock.match(/steerTowardNavigated\(/g) || []).length;
-    assert(navCount >= rawSteerCount, `fishing AI has ${rawSteerCount} direct steer calls and ${navCount} navigated calls`);
-  }, 'known-gap');
+    const navDynamicCount = (fishingBlock.match(/steerTowardNavigatedDynamic\(/g) || []).length;
+    const navStaticCount = (fishingBlock.match(/steerTowardNavigated\(/g) || []).length;
+    assert(rawSteerCount === 0, `fishing AI still has ${rawSteerCount} direct steer calls`);
+    assert(navDynamicCount + navStaticCount >= 6, `fishing AI has only ${navDynamicCount + navStaticCount} navigated steering calls`);
+  });
+
+  test('Fishing school approach and pass targets use dynamic island-aware navigation', () => {
+    assert(/fishingState==='approachSchool'[\s\S]*?steerTowardNavigatedDynamic\(ship/.test(fishingBlock), 'approachSchool does not use dynamic navigation');
+    assert(/fishingState==='deployingNets'[\s\S]*?steerTowardNavigatedDynamic\(ship/.test(fishingBlock), 'deployingNets does not use dynamic navigation');
+    assert(/fishingState==='fishingPass'[\s\S]*?steerTowardNavigatedDynamic\(ship/.test(fishingBlock), 'fishingPass does not use dynamic navigation');
+  });
+
+  test('Fishing dock approach uses shared island-aware navigation', () => {
+    const dockBlock = sourceBetween("if(ship.fishingState==='approachDock')", "if(ship.fishingState==='unloading')");
+    assert(/steerTowardNavigated\(ship,\{x:d\.cx,y:d\.cy\}/.test(dockBlock), 'approachDock bypasses navigation');
+  });
+
+  test('Fishing fallback waypoint uses shared island-aware navigation', () => {
+    assert(/ship\.waypoint = ship\.waypoint \|\| pickWaypoint\(ship\);[\s\S]*?steerTowardNavigated\(ship,ship\.waypoint/.test(fishingBlock), 'fishing search fallback bypasses navigation');
+  });
+
+  test('Fishing flee destination uses dynamic island-aware navigation', () => {
+    assert(/aiState==='flee'[\s\S]*?steerTowardNavigatedDynamic\(ship/.test(fishingBlock), 'fishing flee bypasses navigation');
+  });
+
+  test('Fishing destination route can clear a blocking island', () => {
+    ctx.islands=[island(400,300,125)];
+    const s2=Object.assign(ship(),{x:90,y:300,heading:0,speed:0,maxSpeed:82,turnRate:1.05,
+      navRoute:null,navIndex:0,navTarget:null,navSourceTarget:null,navReplanCooldown:0,navValidationTimer:0,
+      navSteerIndex:0,navCourseChangeCooldown:0,navDynamicTarget:null,navDynamicRefreshTimer:0,
+      steerToward(tx,ty,dt,scale){const desired=Math.atan2(ty-this.y,tx-this.x);const diff=ctx.angDiff(this.heading,desired);this.turnInput=ctx.clamp(diff*2.2,-1,1);this.throttle=scale;}});
+    ctx.steerTowardNavigatedDynamic(s2,{x:710,y:300},1/60,0.72);
+    assert(s2.navRoute && s2.navRoute.length>=2,'fishing destination did not produce a detour');
+    assertSafeRoute(ctx,{x:s2.x,y:s2.y},s2.navRoute,s2,'fishing destination');
+  });
 
   test('Generic stuck-recovery logic exists in shared Ship runtime', () => {
     const classStart = html.indexOf('class Ship{');

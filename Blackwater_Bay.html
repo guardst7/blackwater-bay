@@ -2803,15 +2803,18 @@ function updateFishingVesselAI(ship,dt,world){
   const dToPlayer=player ? dist(ship.x,ship.y,player.x,player.y) : Infinity;
 
   // A damaged fishing vessel uses the same non-combat flee response as a merchant.
+  // The flee destination is now routed through the shared dynamic navigator so
+  // an island between the vessel and its escape direction does not trap it.
   if(ship.aiState==='flee'){
     const away=Math.atan2(ship.y-player.y,ship.x-player.x);
     const tx=ship.x+Math.cos(away)*CONFIG.ships.ai.fleeDistance;
     const ty=ship.y+Math.sin(away)*CONFIG.ships.ai.fleeDistance;
-    ship.steerToward(tx,ty,dt,1.0);
+    steerTowardNavigatedDynamic(ship,{x:tx,y:ty},dt,1.0);
     if(dToPlayer > Math.max(cfg.schoolSearchDistance*0.6, CONFIG.ships.ai.fleeDistance*1.2)) {
       ship.aiState='fishing';
       ship.fishingState='searching';
       ship.waypoint=null;
+      clearShipNavigation(ship);
     }
     return;
   }
@@ -2827,16 +2830,21 @@ function updateFishingVesselAI(ship,dt,world){
     if(school) {
       ship.passDirection=ship.passDirection || 1;
       ship.fishingState='approachSchool';
+      ship.waypoint=null;
+      clearShipNavigation(ship);
     } else {
       ship.waypoint = ship.waypoint || pickWaypoint(ship);
-      ship.steerToward(ship.waypoint.x,ship.waypoint.y,dt,0.45);
-      if(dist(ship.x,ship.y,ship.waypoint.x,ship.waypoint.y)<CONFIG.ships.ai.waypointArrivalDistance) ship.waypoint=null;
+      steerTowardNavigated(ship,ship.waypoint,dt,0.45);
+      if(dist(ship.x,ship.y,ship.waypoint.x,ship.waypoint.y)<CONFIG.ships.ai.waypointArrivalDistance) {
+        ship.waypoint=null;
+        clearShipNavigation(ship);
+      }
       return;
     }
   }
 
   if(ship.fishingState==='approachSchool'){
-    if(!ship.targetSchool){ ship.fishingState='searching'; return; }
+    if(!ship.targetSchool){ ship.fishingState='searching'; clearShipNavigation(ship); return; }
     const sh=ship.targetSchool;
     const passAng=sh.heading;
     ship.fishingPassHeading=passAng;
@@ -2844,25 +2852,26 @@ function updateFishingVesselAI(ship,dt,world){
     const distOffset=sh.radius+cfg.schoolApproachOffset;
     const tx=sh.x-Math.cos(passAng)*distOffset*dir;
     const ty=sh.y-Math.sin(passAng)*distOffset*dir;
-    ship.steerToward(tx,ty,dt,cfg.approachThrottle);
+    steerTowardNavigatedDynamic(ship,{x:tx,y:ty},dt,cfg.approachThrottle);
     if(dist(ship.x,ship.y,tx,ty)<24){
       ship.fishingState='deployingNets';
       ship.fishingTimer=cfg.deployDuration;
       ship.fishingPassHeading=passAng;
+      clearShipNavigation(ship);
     }
     return;
   }
 
   if(ship.fishingState==='deployingNets'){
     const sh=ship.targetSchool;
-    if(!sh){ ship.fishingState='searching'; return; }
+    if(!sh){ ship.fishingState='searching'; clearShipNavigation(ship); return; }
     ship.fishingTimer=Math.max(0,ship.fishingTimer-dt);
     const dir=ship.passDirection||1;
     const passAng=ship.fishingPassHeading ?? sh.heading;
     const endDist=sh.radius+cfg.schoolPassPadding;
     const tx=sh.x+Math.cos(passAng)*endDist*dir;
     const ty=sh.y+Math.sin(passAng)*endDist*dir;
-    ship.steerToward(tx,ty,dt,cfg.passThrottle*0.65);
+    steerTowardNavigatedDynamic(ship,{x:tx,y:ty},dt,cfg.passThrottle*0.65);
     if(ship.fishingTimer<=0){
       ship.fishingState='fishingPass';
       ship.passCompleted=false;
@@ -2872,13 +2881,13 @@ function updateFishingVesselAI(ship,dt,world){
 
   if(ship.fishingState==='fishingPass'){
     const sh=ship.targetSchool;
-    if(!sh){ ship.fishingState='searching'; return; }
+    if(!sh){ ship.fishingState='searching'; clearShipNavigation(ship); return; }
     const dir=ship.passDirection||1;
     const passAng=ship.fishingPassHeading ?? sh.heading;
     const endDist=sh.radius+cfg.schoolPassPadding;
     const tx=sh.x+Math.cos(passAng)*endDist*dir;
     const ty=sh.y+Math.sin(passAng)*endDist*dir;
-    ship.steerToward(tx,ty,dt,cfg.passThrottle);
+    steerTowardNavigatedDynamic(ship,{x:tx,y:ty},dt,cfg.passThrottle);
     if(!ship.passCompleted && dist(ship.x,ship.y,tx,ty)<28){
       const caught=Math.floor(randRange(rng,cfg.fishPerPassMin,cfg.fishPerPassMax+1));
       ship.fishCargo=Math.min(ship.fishHoldCapacity,ship.fishCargo+caught);
@@ -2886,6 +2895,7 @@ function updateFishingVesselAI(ship,dt,world){
       ship.passCompleted=true;
       ship.fishingState='retrievingNets';
       ship.fishingTimer=cfg.retrieveDuration;
+      clearShipNavigation(ship);
     }
     return;
   }
@@ -2898,9 +2908,11 @@ function updateFishingVesselAI(ship,dt,world){
       if(ship.fishCargo>=ship.fishHoldCapacity){
         ship.targetDock=nearestDock(ship.x,ship.y,Infinity) || (docks.length ? choice(rng,docks) : null);
         ship.fishingState='approachDock';
+        clearShipNavigation(ship);
       } else {
         ship.passDirection=(ship.passDirection||1)*-1;
         ship.fishingState='approachSchool';
+        clearShipNavigation(ship);
       }
     }
     return;
@@ -2908,14 +2920,15 @@ function updateFishingVesselAI(ship,dt,world){
 
   if(ship.fishingState==='approachDock'){
     if(!ship.targetDock){ ship.targetDock=nearestDock(ship.x,ship.y,Infinity); }
-    if(!ship.targetDock){ ship.fishingState='searching'; return; }
+    if(!ship.targetDock){ ship.fishingState='searching'; clearShipNavigation(ship); return; }
     const d=ship.targetDock;
-    ship.steerToward(d.cx,d.cy,dt,cfg.dockThrottle);
+    steerTowardNavigated(ship,{x:d.cx,y:d.cy},dt,cfg.dockThrottle);
     if(dist(ship.x,ship.y,d.cx,d.cy)<cfg.dockArrivalDistance){
       ship.x=d.cx; ship.y=d.cy; ship.heading=d.angle; ship.speed=0; ship.throttle=0; ship.turnInput=0;
       ship.fishingState='unloading';
       ship.fishingTimer=cfg.unloadDuration;
       ship.unloadEmitTimer=0;
+      clearShipNavigation(ship);
     }
     return;
   }
@@ -2936,6 +2949,7 @@ function updateFishingVesselAI(ship,dt,world){
       ship.targetSchool=null;
       ship.passCompleted=false;
       ship.fishingState='searching';
+      clearShipNavigation(ship);
     }
   }
 }
