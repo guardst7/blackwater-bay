@@ -367,13 +367,46 @@ function runOnce(runIndex) {
     assert(ms<500, `1800×6 navigation steering calls took ${ms.toFixed(1)} ms`);
   });
 
-  // Current known integration gaps. These are reported instead of failing by
-  // default so this suite can be used now and become stricter as later
-  // navigation milestones are implemented.
+  // Milestone 4 integration checks. Fishing remains the only deliberate
+  // navigation integration gap until Milestone 5.
   const attackBlock = sourceBetween("} else if(this.aiState==='attack')", "} else if(this.aiState==='flee')");
   test('Warship attack branch routes orbit targets through navigation', () => {
-    assert(/steerTowardNavigated\(this/.test(attackBlock), 'attack branch still calls steerToward() directly');
-  }, 'known-gap');
+    assert(/steerTowardNavigatedDynamic\(this/.test(attackBlock), 'attack branch is not using dynamic island-aware navigation');
+    assert(!/\bthis\.steerToward\(/.test(attackBlock), 'attack branch still bypasses navigation with direct steering');
+    assert(/attackBroadsideAngleTolerance/.test(attackBlock), 'existing broadside alignment logic was removed');
+  });
+
+  const fleeBlock = sourceBetween("} else if(this.aiState==='flee')", "  }\n  steerToward(tx,ty,dt,throttleScale)");
+  test('Merchant flee branch routes escape targets through navigation', () => {
+    assert(/steerTowardNavigatedDynamic\(this/.test(fleeBlock), 'flee branch is not using dynamic island-aware navigation');
+    assert(!/\bthis\.steerToward\(/.test(fleeBlock), 'flee branch still bypasses navigation with direct steering');
+    assert(/Math\.atan2\(this\.y-player\.y, this\.x-player\.x\)/.test(fleeBlock), 'flee direction no longer derives from the player-relative vector');
+  });
+
+  test('Dynamic target navigation refreshes without per-frame target churn', () => {
+    ctx.islands=[];
+    const s2={x:0,y:0,hitRadius:35,heading:0,speed:40,maxSpeed:150,turnRate:1.5,
+      navRoute:null,navIndex:0,navTarget:null,navSourceTarget:null,navReplanCooldown:0,navValidationTimer:0,
+      navSteerIndex:0,navCourseChangeCooldown:0,navDynamicTarget:null,navDynamicRefreshTimer:0,
+      steerToward(tx,ty,dt,scale){this.received={tx,ty,scale};}};
+    ctx.steerTowardNavigatedDynamic(s2,{x:500,y:0},1/60,0.5);
+    const first={x:s2.navDynamicTarget.x,y:s2.navDynamicTarget.y};
+    ctx.steerTowardNavigatedDynamic(s2,{x:510,y:0},1/60,0.5);
+    assert(s2.navDynamicTarget.x===first.x && s2.navDynamicTarget.y===first.y,'dynamic target refreshed too eagerly for a small movement');
+    ctx.steerTowardNavigatedDynamic(s2,{x:510,y:0},0.5,0.5);
+    assert(s2.navDynamicTarget.x===510,'dynamic target did not refresh on the configured time cadence');
+  });
+
+  test('Blocked dynamic orbit target can produce an island-safe route', () => {
+    ctx.islands=[island(400,300,125)];
+    const s2=Object.assign(ship(),{x:90,y:300,heading:0,speed:0,maxSpeed:150,turnRate:1.5,
+      navRoute:null,navIndex:0,navTarget:null,navSourceTarget:null,navReplanCooldown:0,navValidationTimer:0,
+      navSteerIndex:0,navCourseChangeCooldown:0,navDynamicTarget:null,navDynamicRefreshTimer:0,
+      steerToward(tx,ty,dt,scale){const desired=Math.atan2(ty-this.y,tx-this.x);const diff=ctx.angDiff(this.heading,desired);this.turnInput=ctx.clamp(diff*2.2,-1,1);this.throttle=scale;}});
+    ctx.steerTowardNavigatedDynamic(s2,{x:710,y:300},1/60,0.8);
+    assert(s2.navRoute && s2.navRoute.length>=2,'blocked dynamic target did not create a detour route');
+    assertSafeRoute(ctx,{x:s2.x,y:s2.y},s2.navRoute,s2,'dynamic attack/flee target');
+  });
 
   const fishingBlock = sourceBetween('function updateFishingVesselAI', 'class Ship');
   test('Fishing vessel destination states use shared navigation', () => {

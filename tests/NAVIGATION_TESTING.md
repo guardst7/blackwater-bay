@@ -75,25 +75,21 @@ The suite currently covers:
 13. turn-aware patrol throttle easing;
 14. multi-destination patrol simulation;
 15. tuned navigation steering performance;
-16. warship attack integration status;
-17. fishing-vessel navigation integration status;
-16. generic stuck-recovery implementation status.
-17. stuck-recovery activation after repeated island collision.
-18. stuck-recovery movement without teleportation.
-19. stuck-recovery state/route ownership preservation.
-20. open-water false-positive protection.
-21. zero-throttle false-positive protection.
+16. warship attack integration;
+17. merchant flee integration;
+18. dynamic-target refresh throttling;
+19. island-safe dynamic orbit routing;
+20. generic stuck-recovery implementation status;
+21. stuck-recovery activation after repeated island collision;
+22. stuck-recovery movement without teleportation;
+23. stuck-recovery alternate escape heading;
+24. stuck-recovery open-water false-positive protection;
+25. stuck-recovery zero-throttle false-positive protection;
+26. stuck-recovery AI-state and patrol-route ownership preservation;
+27. fishing-vessel navigation integration remains a deliberate known gap until Milestone 5.
 
-## Interpreting the known gaps
+The current Milestone 4 baseline is **26 PASS / 1 KNOWN_GAP / 0 FAIL** in the standard suite. The single known gap is fishing-vessel destination integration.
 
-The current navigation milestone intentionally covered the shared routing foundation for patrol navigation. The harness therefore reports these later-stage items without failing the standard suite:
-
-- warship attack movement does not yet necessarily pass its orbit targets through the navigation layer;
-- fishing-vessel destination states do not yet necessarily use the shared navigation layer;
-- warship attack movement does not yet necessarily pass its orbit targets through the navigation layer;
-- fishing-vessel destination states do not yet necessarily use the shared navigation layer.
-
-Those should become required tests as their corresponding milestones are implemented.
 
 ## Adding a test
 
@@ -115,4 +111,4 @@ The suite extracts the navigation implementation from the live HTML rather than 
 
 Milestone 2 adds patrol-following behavior without changing the patrol destination selector. The suite therefore treats the following as required: stable obstacle-side choice, safe lookahead, turn-aware throttle easing, multi-destination patrol completion, and lightweight steering cost.
 
-The standard suite should currently report the two later-stage `KNOWN_GAP` items until Milestones 4–5 implement those systems. A `FAIL` in any completed milestone test is a regression that should be investigated before progressing. A `FAIL` in any Milestone 1 or Milestone 2 case is a regression that should be investigated before progressing to the next navigation milestone.
+The standard suite should currently report the single later-stage `KNOWN_GAP` item until Milestone 5 implements fishing-vessel navigation. A `FAIL` in any completed milestone test is a regression that should be investigated before progressing. A `FAIL` in any Milestone 1 or Milestone 2 case is a regression that should be investigated before progressing to the next navigation milestone.

@@ -102,7 +102,7 @@ Patrol navigation now has a dedicated routing layer between AI destination selec
 
 Patrol route following uses bounded lookahead across already-safe route points and turn-aware throttle easing. Lookahead is refreshed on the same throttled cadence as route validation and a short course-change cooldown prevents rapid forward/backward target switching. A patrol ship slows before meaningful course corrections, while the existing `Ship.steerToward()` and movement physics remain authoritative. The current island ring offset is 40 world units to provide additional turning clearance.
 
-Milestones 1 and 2 are intentionally limited to the shared patrol path. Warship attack, merchant flee, and fishing-vessel destinations remain on their existing steering paths until their later navigation milestones are approved and implemented. See `docs/mechanics/NAVIGATION.md` and `docs/mechanics/NAVIGATION_MILESTONES.md`.
+Milestones 1 and 2 established the shared patrol route. Milestone 4 now extends that same routing layer into warship attack orbit movement and merchant flee movement through a throttled dynamic-target bridge. Fishing-vessel destinations remain intentionally outside the shared navigator until Milestone 5. See `docs/mechanics/NAVIGATION.md` and `docs/mechanics/NAVIGATION_MILESTONES.md`.
 
 ## 7. `SeaCreature` class — whales & dolphins
 

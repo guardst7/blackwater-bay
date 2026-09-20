@@ -11,7 +11,7 @@ As of this build:
 - **Milestone 1 — Shared island-aware patrol routing: COMPLETE**
 - **Milestone 2 — Patrol naturalness/regression tuning: COMPLETE**
 - Milestone 3 — Universal stuck detection and recovery: COMPLETE
-- Milestone 4 — Merchant/warship combat-state integration: NOT STARTED
+- Milestone 4 — Merchant/warship combat-state integration: COMPLETE
 - Milestone 5 — Fishing-vessel navigation integration: NOT STARTED
 - Milestone 6 — Full navigation stress/regression suite: NOT STARTED
 
@@ -245,6 +245,73 @@ A failed route plan must **never** send a patrol ship directly toward a blocked 
 
 Milestones 4–5 will add state-specific island-aware routing for combat and fishing. The Milestone 3 stuck-recovery safety net remains active underneath those systems.
 
+## 11. Milestone 4 — Merchant/warship combat integration
+
+Milestone 4 extends the shared navigator into the existing warship `attack` and merchant `flee` states without replacing their combat decisions.
+
+### 11.1 Dynamic target bridge
+
+Both combat destinations can move as the player moves. The navigation bridge therefore samples the latest target on a small time/distance cadence instead of treating a moving target as a brand-new route every render frame. This prevents the route planner from reintroducing the performance regression found during the first Milestone 1 implementation.
+
+Current tuning:
+
+```text
+dynamicTargetRefreshSeconds = 0.35
+dynamicTargetRefreshDistance = 45
+```
+
+Between refreshes, the existing island-aware route remains active. A significant target change or route invalidation causes a new route to be planned from the ship's current position.
+
+### 11.2 Warship attack
+
+The warship continues to own all combat decisions:
+
+- player aggro range;
+- attack exit distance;
+- orbit radius;
+- broadside selection;
+- broadside alignment tolerance;
+- cannon cooldown;
+- cannon firing.
+
+Navigation is inserted only at the movement step toward the combat-computed orbit point.
+
+When the orbit point is directly reachable, the existing broadside-positioning movement remains authoritative. When the orbit point is blocked by an island, the navigator takes over the movement steering until the ship can resume its ordinary attack positioning.
+
+A navigation detour does not create a new attack target and does not cause the warship to intentionally ram.
+
+### 11.3 Merchant flee
+
+The merchant continues to calculate its flee direction from the vector pointing away from the player. The resulting flee destination is passed through the dynamic navigator rather than through direct steering.
+
+This preserves the existing intent:
+
+```text
+player → merchant → move away
+```
+
+while allowing an intervening island to be routed around.
+
+The existing flee-state exit condition remains unchanged.
+
+### 11.4 Safety-net interaction
+
+Milestone 3 stuck recovery remains underneath these integrations. If attack or flee navigation still physically traps a vessel, the shared recovery system can temporarily override steering, clear patrol route state where appropriate, and return control to the same AI state after recovery.
+
+### 11.5 Preservation requirements
+
+A future refactor must preserve:
+
+- existing warship attack state transitions;
+- existing merchant flee state transitions;
+- existing orbit/broadside rules;
+- existing flee-away direction calculation;
+- no intentional ramming objective;
+- `islandCollision()` as physical land authority;
+- dynamic-target refresh throttling;
+- shared `Ship.steerToward()` movement physics;
+- Milestone 3 stuck recovery.
+
 ## 12. Performance behavior
 
 Milestone 1 uses:
@@ -313,7 +380,7 @@ Milestone 1 is complete when all of the following are true:
 ### Milestone 2 — Patrol naturalness/regression tuning
 Tune route geometry and verify that merchant/warship patrol remains visually natural.
 
-### Milestone 4 — Merchant/warship combat integration
+### Milestone 4 — Merchant/warship combat integration — COMPLETE
 Route existing attack orbit targets and merchant flee targets without rewriting combat logic.
 
 ### Milestone 5 — Fishing-vessel integration

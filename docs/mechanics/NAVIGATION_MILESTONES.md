@@ -13,7 +13,7 @@ Milestone 1 was playtested after its initial implementation and required a corre
 | 1 | **[x] COMPLETE** | Shared island-aware routing for merchant/warship patrol destinations |
 | 2 | **[x] COMPLETE** | Patrol naturalness and regression tuning |
 | 3 | **[x] COMPLETE** | Universal stuck detection and recovery safety net |
-| 4 | **[ ] NOT STARTED** | Merchant/warship attack and flee integration |
+| 4 | **[x] COMPLETE** | Merchant/warship attack and flee integration |
 | 5 | **[ ] NOT STARTED** | Fishing-vessel fish-school and existing-dock integration |
 | 6 | **[ ] NOT STARTED** | Full navigation stress/regression suite |
 
@@ -134,20 +134,41 @@ Provide a shared fail-safe for any AI ship that becomes physically trapped or ma
 
 ## Milestone 4 — Merchant/warship combat-state integration
 
-**Status: [ ] NOT STARTED**
+**Status: [x] COMPLETE**
 
 ### Goal
 
 Extend island-aware routing to existing warship attack positioning and merchant flee behavior without changing combat rules.
 
+### Implementation checklist
+
+- [x] Add a dynamic-target navigation bridge for moving combat destinations.
+- [x] Keep target refresh throttled by time and movement distance to avoid per-frame route rebuilding.
+- [x] Route warship orbit targets through shared island-aware navigation.
+- [x] Allow existing broadside-alignment logic to retain control when the orbit path is unobstructed.
+- [x] Let navigation control movement when an island detour is required.
+- [x] Route merchant flee destinations through shared island-aware navigation.
+- [x] Keep merchant flee direction derived from the player-relative away vector.
+- [x] Preserve existing attack/flee state transitions and distances.
+- [x] Preserve existing cannon/broadside behavior.
+- [x] Preserve the rule that merchants and warships have no intentional ramming objective.
+
 ### Acceptance criteria
 
-- [ ] Warship orbit targets remain governed by existing combat code.
-- [ ] Warships can reach orbit positions around the player when islands interfere.
-- [ ] Broadside alignment remains unchanged.
-- [ ] Merchant flee direction remains away from the player.
-- [ ] Navigation does not create ramming objectives.
-- [ ] Combat transitions still occur at the existing distances.
+- [x] Warship orbit targets remain governed by existing combat code.
+- [x] Warships can acquire an island-safe route to an obstructed orbit position.
+- [x] Broadside alignment remains unchanged when navigation is not actively detouring.
+- [x] Merchant flee direction remains away from the player.
+- [x] Merchant flee can route around an intervening island.
+- [x] Navigation does not create ramming objectives.
+- [x] Combat transitions still occur at the existing distances.
+- [x] Dynamic navigation avoids per-frame target churn.
+- [x] Milestones 1–3 automated tests remain green.
+
+### Explicitly deferred
+
+- [ ] fishing-vessel destination integration;
+- [ ] full navigation stress/regression pass.
 
 ---
 

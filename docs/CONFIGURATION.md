@@ -225,3 +225,14 @@ The runtime navigation settings under `ships.ai.navigation` include:
 - `ringOffset`: extra clearance beyond the ship collision envelope for route-ring points.
 
 Current values are documented in `NAVIGATION.md`. These values affect AI route following and do not change the base ship movement physics.
+
+## Navigation dynamic-target tuning (Milestone 4)
+
+The shared AI navigation configuration includes two controls for moving attack/flee destinations:
+
+```text
+dynamicTargetRefreshSeconds = 0.35
+dynamicTargetRefreshDistance = 45
+```
+
+These values limit route rebuild frequency for warship orbit targets and merchant flee destinations. They are performance/navigation tuning values, not new AI decision rules.
