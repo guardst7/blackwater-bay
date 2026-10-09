@@ -273,3 +273,20 @@ Fishing-vessel net visuals are layered by the ship renderer and rotate with `Shi
 ## Universal stuck recovery (Milestone 3)
 
 All non-player ships share a generic stuck-recovery safety layer. It monitors low displacement while the ship has active movement intent near an island and can use repeated island collisions as evidence of a trapped condition. Recovery temporarily overrides AI steering, selects a geometry-derived escape heading, and uses the existing movement physics to clear the coastline. It requires measured physical displacement before release and can try alternate headings after a timeout. There is no teleportation. The safety net does not rewrite AI state, gameplay targets, fishing cargo, dock behavior, or ship statistics. Patrol route state may be discarded so patrol can safely replan.
+
+## Current navigation and regression architecture (September 2026)
+
+All six planned navigation milestones are complete. The current navigation stack sits between AI destination selection and the existing `Ship.steerToward()` movement physics. It is direct-route-first, uses the irregular `radiusAt()` coastline authority, throttles route validation/dynamic-target refreshes, and contains a universal physical stuck-recovery safety net. Patrol, warship attack, merchant flee, and fishing-vessel destinations all use the shared navigation bridge.
+
+The project also includes a dependency-free navigation regression harness under `tests/`. The harness extracts navigation behavior from the live `Blackwater_Bay.html` rather than maintaining a second production navigation implementation. `tests/navigation_lab.html` provides visual route/steering diagnostics.
+
+The latest completed regression gate is:
+
+```text
+Standard: PASS 42 | KNOWN GAP 0 | FAIL 0
+Strict:   PASS 42 | KNOWN GAP 0 | FAIL 0
+Repeat25: PASS 1050 | KNOWN GAP 0 | FAIL 0
+```
+
+Human playtesting remains necessary for visual feel, AI behavior, audio, and rare browser/runtime interactions.
+

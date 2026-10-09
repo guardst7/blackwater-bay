@@ -623,3 +623,38 @@ Fishing vessels are autonomous world ships that gather fish from moving fish sch
 ## Universal stuck recovery (Milestone 3)
 
 All non-player ships share a generic stuck-recovery safety layer. It monitors low displacement while the ship has active movement intent near an island and can use repeated island collisions as evidence of a trapped condition. Recovery temporarily overrides AI steering, selects a geometry-derived escape heading, and uses the existing movement physics to clear the coastline. It requires measured physical displacement before release and can try alternate headings after a timeout. There is no teleportation. The safety net does not rewrite AI state, gameplay targets, fishing cargo, dock behavior, or ship statistics. Patrol route state may be discarded so patrol can safely replan.
+
+## Current navigation architecture
+
+All non-player AI ship destination movement uses the shared island-aware navigation layer appropriate to its AI state. The navigator is a route translator, not a replacement for ship physics. Direct open-water movement remains direct; blocked destinations are routed around islands using the existing irregular coastline model; the shared stuck-recovery layer provides a physical fail-safe.
+
+Completed integrations:
+
+- merchant/warship patrol;
+- warship attack orbit targets;
+- merchant flee targets;
+- fishing-vessel school/search/pass/dock/flee targets.
+
+The navigation system must preserve existing movement physics, collision, combat, fishing, dock, ramming, and sinking mechanics.
+
+## Automated navigation verification
+
+The project contains `tests/navigation_test_suite.js` and `tests/navigation_lab.html`. The automated suite is dependency-free and tied to the live HTML implementation. The completed navigation regression gate is:
+
+```text
+Standard: PASS 42 | KNOWN GAP 0 | FAIL 0
+Strict:   PASS 42 | KNOWN GAP 0 | FAIL 0
+Repeat25: PASS 1050 | KNOWN GAP 0 | FAIL 0
+```
+
+Human gameplay testing remains required for feel/visual/runtime issues that deterministic tests cannot fully model.
+
+
+
+## Current navigation and fishing systems
+
+The completed navigation stack is a shared route-planning layer between AI destination selection and the existing `Ship` movement physics. It supports direct open-water travel, island detours, patrol lookahead/throttle tuning, universal stuck recovery, warship attack orbit routing, merchant flee routing, and fishing-vessel school/dock routing. It does not replace `Ship.steerToward()`, `Ship.update()`, or `islandCollision()`.
+
+Fishing vessels use the existing six docks and the existing fish-school system. Their cargo/unloading loop is separate from player dock repair and from the player's `tryInteract()` priority path.
+
+The navigation regression harness under `tests/` is the current automated regression authority for navigation work; human playtesting remains necessary for overall game feel and browser-specific behavior.

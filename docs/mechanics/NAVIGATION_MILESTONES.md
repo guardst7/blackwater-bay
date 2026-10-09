@@ -15,7 +15,7 @@ Milestone 1 was playtested after its initial implementation and required a corre
 | 3 | **[x] COMPLETE** | Universal stuck detection and recovery safety net |
 | 4 | **[x] COMPLETE** | Merchant/warship attack and flee integration |
 | 5 | **[x] COMPLETE** | Fishing-vessel fish-school and existing-dock integration |
-| 6 | **[ ] NOT STARTED** | Full navigation stress/regression suite |
+| 6 | **[x] COMPLETE** | Full navigation stress/regression suite |
 
 ---
 

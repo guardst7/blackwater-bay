@@ -539,7 +539,7 @@ Keep:
 
 ## 10. Fish schools
 
-Fish schools are ambient wildlife added for the future fishing-boat system. They currently exist only as a moving visual/resource population; there is **no fishing, catching, net, damage, collision, gold, combat, or audio mechanic** attached to them.
+Fish schools are ambient resource populations used by the implemented fishing-vessel system. Fishing vessels can find schools, tow nets through them, and receive fish in their own cargo. The schools themselves remain non-combat, non-colliding resource objects: there is **no school depletion, school damage, school gold value, or fish-specific audio mechanic** yet.
 
 ### Population and spawning
 

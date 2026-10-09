@@ -132,3 +132,16 @@ The project includes a dependency-free regression harness under `tests/`:
 ## Development workflow
 
 Use `GIT_WORKFLOW.md` for the simple milestone replacement workflow: download the milestone archive, extract it, copy/replace project contents while keeping `.git` untouched, run automated tests, manually test the game, and commit the tested milestone.
+
+## Project continuity and workflow documents
+
+| File | Purpose |
+|---|---|
+| `../CONTINUITY.md` | Current master state and preservation summary for new LLM sessions |
+| `../CONTINUITY_*.md` | Chronological session-specific continuity records |
+| `../LESSONS_LEARNED.md` | Durable engineering lessons and pitfalls discovered during development |
+| `../GIT_WORKFLOW.md` | Simple Git + whole-project archive update workflow |
+| `../DOCUMENTATION_STATUS.md` | Current documentation review/checklist |
+| `../../tests/NAVIGATION_TESTING.md` | Navigation regression test commands and test-authoring rules |
+| `../../tests/NAVIGATION_M6_STRESS_REPORT.md` | Final navigation stress/regression results |
+
