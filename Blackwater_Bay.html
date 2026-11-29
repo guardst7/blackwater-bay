@@ -237,7 +237,6 @@
     --hud-right: calc(var(--safe-right) + 8px);
     --hud-bottom: calc(var(--safe-bottom) + 8px);
     --hud-left: calc(var(--safe-left) + 8px);
-    --helm-cell: clamp(44px, 9vw, 52px);
   }
   .touch-mode:not([data-voyage="playing"]) .hud,
   .touch-mode #minimapWrap, .touch-mode #controlsBar, .touch-mode #muteBtn,
@@ -270,21 +269,56 @@
     display:flex; align-items:flex-end; justify-content:space-between; gap:6px; pointer-events:none;
   }
   #touchHelm{
-    display:grid; grid-template-columns:repeat(3, var(--helm-cell)); grid-template-rows:repeat(3, var(--helm-cell));
-    pointer-events:auto; touch-action:none; border-radius:12px;
-    background:rgba(12,9,6,0.72); box-shadow:inset 0 0 0 1px var(--wood-light);
+    --helm-diameter:clamp(90px, 28vw, 112px);
+    position:relative; flex:0 1 clamp(128px, 42vw, 168px); min-width:96px;
+    height:clamp(124px, 35vw, 150px);
+    pointer-events:auto; touch-action:none; cursor:grab;
+    -webkit-tap-highlight-color:transparent;
   }
+  #touchHelm.is-dragging{ cursor:grabbing; }
+  .helmStick{
+    position:absolute; left:var(--stick-x, 50%); top:var(--stick-y, calc(50% - 7px));
+    width:var(--helm-diameter); max-width:100%; aspect-ratio:1; border-radius:50%;
+    transform:translate(-50%,-50%); pointer-events:none;
+    background:radial-gradient(circle,rgba(17,42,51,.68),rgba(7,22,29,.84));
+    border:1px solid #b99659;
+    box-shadow:0 5px 14px #061b2778, inset 0 0 0 3px #163a45;
+  }
+  .helmStick::before{
+    content:""; position:absolute; inset:7px; border-radius:50%;
+    border:1px dashed #dfbc7670;
+  }
+  .helmTicks{
+    position:absolute; inset:0; border-radius:50%;
+    background:conic-gradient(from -1deg, #e9c985 0deg 2deg, transparent 2deg 90deg,
+      #b996597e 90deg 92deg, transparent 92deg 180deg, #b996597e 180deg 182deg,
+      transparent 182deg 270deg, #b996597e 270deg 272deg, transparent 272deg 360deg);
+    mask:radial-gradient(circle, transparent 61%, #000 62% 68%, transparent 69%);
+  }
+  .helmKnob{
+    position:absolute; left:50%; top:50%; width:34px; aspect-ratio:1; border-radius:50%;
+    display:grid; place-items:center; padding:0;
+    transform:translate(-50%,-50%) translate(var(--knob-x,0px),var(--knob-y,0px));
+    background:radial-gradient(circle at 40% 32%, #37606a, #132e39 66%);
+    border:1px solid #f4d38c; color:#ffe6b1; font:700 21px/1 Georgia,serif;
+    box-shadow:0 3px 8px #0009, inset 0 0 0 3px #284a4e;
+    transition:transform 110ms ease-out;
+  }
+  .is-dragging .helmStick{ border-color:#f4d38c; }
+  .is-dragging .helmKnob{ background:#7e532c; box-shadow:0 3px 8px #0009, inset 0 0 0 3px #5d3d27; transition:none; }
+  .helmLabel{
+    position:absolute; left:0; right:0; bottom:0; text-align:center; pointer-events:none;
+    color:var(--parchment); font:14px/1.15 var(--font-display); letter-spacing:.08em;
+    text-shadow:0 1px 4px #000;
+  }
+  .is-dragging .helmLabel{ visibility:hidden; }
   .hudButton{
     min-height:44px; min-width:44px; padding:5px 7px; border:1px solid var(--wood-light); border-radius:8px;
     background:#21170f; color:var(--parchment);
     font: 16px/1.15 var(--font-body); cursor:pointer;
     touch-action:manipulation; -webkit-tap-highlight-color:transparent;
   }
-  .hudButton:active, .hudButton.is-held{ background:#755022; color:#fff2c1; }
-  #touchHelm button{ width:100%; height:100%; padding:0; font-size:23px; touch-action:none; }
-  #helmAhead{ grid-area:1 / 2; } #helmLeft{ grid-area:2 / 1; }
-  #helmRight{ grid-area:2 / 3; } #helmBack{ grid-area:3 / 2; }
-  .helmCenter{ grid-area:2 / 2; place-self:center; color:var(--parchment-dark); pointer-events:none; }
+  .hudButton:active{ background:#755022; color:#fff2c1; }
   #touchActions{ display:grid; grid-template-columns:repeat(2, minmax(60px, auto)); gap:5px; pointer-events:auto; }
   #touchAction{ grid-column:1 / -1; background:var(--gold-bright); color:var(--ink); font-weight:bold; }
   #touchAction:disabled{ background:#21170f; color:var(--parchment-dark); font-weight:normal; }
@@ -327,13 +361,14 @@
     #actionPrompt{ max-width:calc(100% - 20px); white-space:normal; text-align:center; }
   }
   @media (max-height:470px) and (orientation:landscape){
-    .touch-mode .hud{ --helm-cell:44px; }
+    #touchHelm{ --helm-diameter:102px; height:128px; }
     .touch-mode #toastArea{ top:var(--hud-top); width:min(31vw, 270px); }
     .touch-mode #statusPanel{ width:min(210px, 34vw); }
     .overlay .panel > .sub{ margin-bottom:3px; }
   }
   @media (prefers-reduced-motion:reduce){
     #mapReveal.showing, .toast{ animation:none; }
+    .helmKnob{ transition:none; }
   }
 </style>
 </head>
@@ -383,12 +418,12 @@
   <button class="hudButton" id="touchChartBtn" type="button" aria-haspopup="dialog">Chart</button>
   <button class="hudButton" id="touchHelpBtn" type="button" aria-haspopup="dialog">Help</button>
   <div id="touchControls">
-    <div id="touchHelm" role="group" aria-label="Helm">
-      <button class="hudButton" id="helmAhead" type="button" aria-label="Sail forward" data-helm="ahead">↑</button>
-      <button class="hudButton" id="helmLeft" type="button" aria-label="Turn left" data-helm="left">←</button>
-      <span class="helmCenter" aria-hidden="true">✦</span>
-      <button class="hudButton" id="helmRight" type="button" aria-label="Turn right" data-helm="right">→</button>
-      <button class="hudButton" id="helmBack" type="button" aria-label="Brake or reverse" data-helm="back">↓</button>
+    <div id="touchHelm" role="group" aria-label="Touch helm. Drag up to sail, down to reverse, or sideways to turn.">
+      <div class="helmStick" aria-hidden="true">
+        <span class="helmTicks"></span>
+        <span class="helmKnob">✦</span>
+      </div>
+      <span class="helmLabel" aria-hidden="true">Helm</span>
     </div>
     <div id="touchActions" role="group" aria-label="Ship actions">
       <button class="hudButton" type="button" data-fire-side="port" aria-label="Fire port broadside, ship's left">Port<small>Fire</small></button>
@@ -426,7 +461,7 @@
       <p>Sail the bay, plunder ships, and hunt for buried treasure.</p>
       <details>
         <summary>How to Play</summary>
-        <p>On touchscreens, hold or drag the helm to sail. Tap Port or Starboard to fire from that side of the ship. Tap Plunder, Dig, or Repair when it appears.</p>
+        <p>On touchscreens, touch and drag the helm to sail and turn. Let go to coast. Tap Port or Starboard to fire from that side of the ship. Tap Plunder, Dig, or Repair when it appears.</p>
         <p>With a keyboard and mouse, use WASD or the arrows to sail. Aim with the mouse, fire with left click or Space, and interact with E or right click.</p>
       </details>
     </div>
@@ -470,7 +505,7 @@
 <dialog class="panel voyageDialog" id="touchHelpDialog" aria-labelledby="touchHelpTitle">
   <h2 id="touchHelpTitle">Controls</h2>
   <div class="panelScroll">
-    <p><strong>Helm.</strong> Hold or drag up to sail, down to brake or reverse, and left or right to turn. Use a diagonal to sail and turn together.</p>
+    <p><strong>Helm.</strong> Touch the helm area and drag up to sail, down to brake or reverse, or sideways to turn. Drag diagonally to sail and turn together. Drag a little for fine control or farther for more power. Let go to coast.</p>
     <p><strong>Cannons.</strong> Tap Port for the ship's left side or Starboard for its right. Both sides share a reload timer.</p>
     <p><strong>Actions.</strong> Tap Plunder, Dig, or Repair when the action is available.</p>
     <details>
@@ -3806,7 +3841,8 @@ const sailingKeys = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDow
 const touchCapability = window.matchMedia('(pointer: coarse)');
 const portraitViewport = window.matchMedia('(orientation: portrait)');
 const helm = document.getElementById('touchHelm');
-const helmButtons = Array.from(helm.querySelectorAll('[data-helm]'));
+const helmStick = helm.querySelector('.helmStick');
+const helmKnob = helm.querySelector('.helmKnob');
 const touchActions = document.getElementById('touchActions');
 const touchAction = document.getElementById('touchAction');
 const fireButtons = touchActions.querySelectorAll('[data-fire-side]');
@@ -3820,6 +3856,7 @@ const chartTreasureCanvas = document.getElementById('chartTreasureCanvas');
 const mapRevealCanvas = document.getElementById('mapRevealCanvas');
 let touchMode = false;
 let helmPointer = null;
+let helmOrigin = null;
 let helmTurn = 0, helmThrottle = 0;
 let mouseScreen = {x:0,y:0};
 
@@ -3829,18 +3866,16 @@ function voyagePaused(){
 function canControlShip(){
   return gameState === 'playing' && player?.state === 'active' && !voyagePaused();
 }
-function setHelm(turn, throttle){
-  if(helmTurn === turn && helmThrottle === throttle) return;
-  helmTurn = turn;
-  helmThrottle = throttle;
-  const held = { ahead: throttle > 0, back: throttle < 0, left: turn < 0, right: turn > 0 };
-  for(const button of helmButtons) button.classList.toggle('is-held', held[button.dataset.helm]);
-}
 function releaseHelm(){
   const pointer = helmPointer;
+  if(pointer === null) return;
   helmPointer = null;
-  setHelm(0, 0);
-  if(pointer !== null && helm.hasPointerCapture(pointer)) helm.releasePointerCapture(pointer);
+  helmOrigin = null;
+  helmTurn = 0;
+  helmThrottle = 0;
+  helm.classList.remove('is-dragging');
+  for(const property of ['--stick-x','--stick-y','--knob-x','--knob-y']) helm.style.removeProperty(property);
+  if(helm.hasPointerCapture(pointer)) helm.releasePointerCapture(pointer);
 }
 function clearPlayerInput(){
   keys.clear();
@@ -3862,20 +3897,32 @@ function setVoyageState(state){
   clearPlayerInput();
 }
 function steerFromPointer(e){
-  const bounds = helm.getBoundingClientRect();
-  const x = (e.clientX - bounds.left) / bounds.width - 0.5;
-  const y = (e.clientY - bounds.top) / bounds.height - 0.5;
-  const deadZone = 0.13;
-  const turn = Math.abs(x) > deadZone ? Math.sign(x) : 0;
-  const throttle = Math.abs(y) > deadZone ? -Math.sign(y) : 0;
-  setHelm(turn, throttle);
+  const dx = e.clientX - helmOrigin.x;
+  const dy = e.clientY - helmOrigin.y;
+  const distance = Math.hypot(dx, dy);
+  const travel = helmOrigin.travel;
+  const deadZone = travel * 0.15;
+  // A radial dead zone filters thumb jitter and keeps diagonals proportional.
+  const power = clamp((distance - deadZone) / (travel - deadZone), 0, 1);
+  const scale = distance ? power / distance : 0;
+  helmTurn = dx * scale;
+  helmThrottle = -dy * scale;
+  const knobScale = distance ? Math.min(1, travel / distance) : 0;
+  helm.style.setProperty('--knob-x', `${dx * knobScale}px`);
+  helm.style.setProperty('--knob-y', `${dy * knobScale}px`);
 }
 helm.addEventListener('pointerdown', e=>{
   if(!canControlShip() || helmPointer !== null || e.button !== 0) return;
   e.preventDefault();
+  const bounds = helm.getBoundingClientRect();
+  const radius = helmStick.offsetWidth / 2;
+  const travel = Math.max(1, radius - helmKnob.offsetWidth / 2 - 4);
+  helmOrigin = {x:e.clientX, y:e.clientY, travel};
+  helm.style.setProperty('--stick-x', `${clamp(e.clientX - bounds.left, radius, bounds.width - radius)}px`);
+  helm.style.setProperty('--stick-y', `${clamp(e.clientY - bounds.top, radius, bounds.height - radius)}px`);
+  helm.classList.add('is-dragging');
   helmPointer = e.pointerId;
   helm.setPointerCapture(e.pointerId);
-  steerFromPointer(e);
 });
 helm.addEventListener('pointermove', e=>{
   if(e.pointerId === helmPointer) steerFromPointer(e);
@@ -3885,19 +3932,6 @@ for(const event of ['pointerup','pointercancel','lostpointercapture']){
     if(e.pointerId === helmPointer) releaseHelm();
   });
 }
-const helmKeyVectors = { ahead:[0,1], back:[0,-1], left:[-1,0], right:[1,0] };
-helm.addEventListener('keydown', e=>{
-  const direction = helmKeyVectors[e.target.dataset.helm];
-  if(!direction || !['Space','Enter'].includes(e.code) || !canControlShip() || helmPointer !== null) return;
-  e.preventDefault();
-  setHelm(...direction);
-});
-helm.addEventListener('keyup', e=>{
-  if(['Space','Enter'].includes(e.code) && helmPointer === null) releaseHelm();
-});
-helm.addEventListener('focusout', ()=>{
-  if(helmPointer === null) releaseHelm();
-});
 
 touchCapability.addEventListener('change', e=>setTouchMode(e.matches));
 document.addEventListener('pointerdown', e=>{
@@ -4747,9 +4781,10 @@ function frame(now){
     const right = keys.has('KeyD') || keys.has('ArrowRight');
     const ahead = keys.has('KeyW') || keys.has('ArrowUp');
     const back = keys.has('KeyS') || keys.has('ArrowDown');
-    const throttle = helmThrottle || (ahead ? 1 : back ? -1 : 0);
-    player.turnInput = helmTurn || Number(right) - Number(left);
-    player.throttle = throttle < 0 ? CONFIG.runtime.playerReverseThrottle : throttle;
+    const usingHelm = helmPointer !== null;
+    const throttle = usingHelm ? helmThrottle : ahead ? 1 : back ? -1 : 0;
+    player.turnInput = usingHelm ? helmTurn : Number(right) - Number(left);
+    player.throttle = throttle < 0 ? -throttle * CONFIG.runtime.playerReverseThrottle : throttle;
 
     const wasActive = player.state === 'active';
     player.update(dt, {player});
