@@ -3,9 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="blackwater-release" content="">
+<meta name="theme-color" content="#08283a">
 <title>Blackwater Bay — A Pirate's Voyage</title>
+<link rel="manifest" href="./assets/pwa/manifest.webmanifest">
+<link rel="apple-touch-icon" href="./assets/pwa/icon-180.png">
+<script defer src="./assets/pwa/app.js"></script>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Pirata+One&family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&display=swap');
+  @font-face{ font-family:'Pirata One'; src:url('./assets/pwa/PirataOne-Regular.ttf') format('truetype'); font-display:swap; }
+  @font-face{ font-family:'IM Fell English SC'; src:url('./assets/pwa/IMFeENsc28P.ttf') format('truetype'); font-display:swap; }
+  @font-face{ font-family:'IM Fell English'; src:url('./assets/pwa/IMFeENrm28P.ttf') format('truetype'); font-display:swap; }
+  @font-face{ font-family:'IM Fell English'; src:url('./assets/pwa/IMFeENit28P.ttf') format('truetype'); font-style:italic; font-display:swap; }
 
   :root{
     --safe-top: env(safe-area-inset-top, 0px);
@@ -212,6 +220,8 @@
   .panelScroll{ min-height:0; overflow-y:auto; overscroll-behavior:contain; }
   .panelFooter{ flex:none; padding-bottom:6px; }
   .panelFooter .playBtn{ min-height:48px; max-width:100%; }
+  .installActions{ display:flex; justify-content:center; align-items:baseline; gap:8px; flex-wrap:wrap; }
+  .panel [data-app-status]{ font-size:14px; margin:8px 0 0; color:var(--parchment-dark); }
   .compactIntro{ display:none; }
   .compactIntro details{ text-align:left; margin:0 auto 4px; max-width:30rem; }
   .compactIntro summary{ min-height:44px; padding:10px 4px; color:var(--gold-bright); cursor:pointer; }
@@ -421,7 +431,13 @@
       </details>
     </div>
     </div>
-    <div class="panelFooter"><button class="playBtn" id="startBtn" type="button">Set Sail</button></div>
+    <div class="panelFooter">
+      <div class="installActions">
+        <button class="playBtn" id="startBtn" type="button">Set Sail</button>
+        <button class="hudButton" type="button" data-install-app hidden>Install app</button>
+      </div>
+      <p data-app-status role="status" hidden></p>
+    </div>
   </div>
 </div>
 
@@ -444,7 +460,10 @@
       </dl>
       <p class="sub" id="endFlavor">The sea claims another pirate... but the legend of your plunder lives on.</p>
     </div>
-    <div class="panelFooter"><button class="playBtn" id="restartBtn" type="button">Sail Again</button></div>
+    <div class="panelFooter">
+      <button class="playBtn" id="restartBtn" type="button">Sail Again</button>
+      <p data-app-status role="status" hidden></p>
+    </div>
   </div>
 </div>
 
@@ -458,6 +477,7 @@
       <summary>Keyboard and mouse</summary>
       <p>WASD or arrows to sail, mouse to aim, left click or Space to fire, E or right click to interact, and H for help.</p>
     </details>
+    <p data-app-status role="status" hidden></p>
   </div>
   <form class="dialogActions" method="dialog">
     <button class="hudButton" id="touchSoundBtn" type="button">Sound on</button>

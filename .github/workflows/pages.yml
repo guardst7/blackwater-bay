@@ -28,12 +28,7 @@ jobs:
           node tests/navigation_test_suite.js
           node tests/navigation_m1_smoke.js
       - name: Prepare static site
-        run: |
-          mkdir -p _site
-          cp Blackwater_Bay.html _site/index.html
-          cp Blackwater_Bay.html _site/Blackwater_Bay.html
-          cp -R assets config _site/
-          touch _site/.nojekyll
+        run: node build-site.cjs _site "$GITHUB_SHA"
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site artifact
