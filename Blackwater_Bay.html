@@ -2,12 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Blackwater Bay — A Pirate's Voyage</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Pirata+One&family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&display=swap');
 
   :root{
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
     --ink: #1b140d;
     --parchment: #e9d9ac;
     --parchment-dark: #d4bf88;
@@ -33,7 +37,7 @@
     cursor: crosshair;
   }
 
-  #gameCanvas{ display:block; width:100%; height:100%; background:#08283a; }
+  #gameCanvas{ position:absolute; inset:0; display:block; width:100%; height:100%; height:100dvh; background:#08283a; }
   #minimap{ display:block; image-rendering:crisp-edges; }
 
   .hud{ position:fixed; inset:0; pointer-events:none; z-index:20; }
@@ -193,12 +197,139 @@
     transition: transform 0.08s ease;
   }
   button.playBtn:active{ transform: translateY(4px); box-shadow: 0 2px 0 #7a5a10, 0 4px 10px rgba(0,0,0,0.5); }
-  #finalStats{ font-size:20px; color:var(--gold-bright); margin: 14px 0; }
+  #finalStats{ display:flex; justify-content:center; flex-wrap:wrap; gap:8px 20px; color:var(--gold-bright); margin:14px 0; }
+  #finalStats dt{ font-size:15px; }
+  #finalStats dd{ margin:0; font-size:22px; }
+
+  /* Keep each voyage button outside the scrolling portion of its splash. */
+  .overlay{
+    position:fixed; height:100dvh;
+    padding: max(12px, var(--safe-top)) max(12px, var(--safe-right))
+             max(12px, var(--safe-bottom)) max(12px, var(--safe-left));
+  }
+  .overlay .panel, .voyageDialog{ max-height:100%; }
+  .overlay .panel{ display:flex; flex-direction:column; min-height:0; width:min(100%, 620px); }
+  .panelScroll{ min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+  .panelFooter{ flex:none; padding-bottom:6px; }
+  .panelFooter .playBtn{ min-height:48px; max-width:100%; }
+  .compactIntro{ display:none; }
+  .compactIntro details{ text-align:left; margin:0 auto 4px; max-width:30rem; }
+  .compactIntro summary{ min-height:44px; padding:10px 4px; color:var(--gold-bright); cursor:pointer; }
+  .compactIntro details p{ padding-inline:4px; }
+  #mapReveal{ padding: 12px max(12px, var(--safe-right)) 12px max(12px, var(--safe-left)); }
+  #mapRevealCanvas{ max-width:100%; height:auto; }
+  #toastArea, #actionPrompt, #statusPanel, #treasurePanel{ pointer-events:none; }
+
+  #touchChartBtn, #touchHelpBtn, #touchControls{ display:none; }
+  .touch-mode{ cursor:auto; }
+  .touch-mode .hud{
+    --hud-top: calc(var(--safe-top) + 8px);
+    --hud-right: calc(var(--safe-right) + 8px);
+    --hud-bottom: calc(var(--safe-bottom) + 8px);
+    --hud-left: calc(var(--safe-left) + 8px);
+    --helm-cell: clamp(44px, 9vw, 52px);
+  }
+  .touch-mode:not([data-voyage="playing"]) .hud,
+  .touch-mode #minimapWrap, .touch-mode #controlsBar, .touch-mode #muteBtn,
+  .touch-mode #toggleHelp, .touch-mode #actionPrompt{ display:none !important; }
+  .touch-mode[data-voyage="playing"] #gameCanvas{ touch-action:none; }
+  .touch-mode #statusPanel{
+    top:var(--hud-top); left:var(--hud-left);
+    width:min(250px, calc(100% - var(--hud-left) - var(--hud-right) - 124px));
+    min-width:0; padding:4px 8px;
+  }
+  .touch-mode #shipName, .touch-mode #statusPanel .statRow:last-child{ display:none; }
+  .touch-mode .barRow{ gap:5px; margin:3px 0; }
+  .touch-mode .barLabel{ width:43px; letter-spacing:0; }
+  .touch-mode .barTrack{ height:8px; }
+  .touch-mode .statRow{ font-size:13px; margin-top:2px; }
+  .touch-mode #touchChartBtn, .touch-mode #touchHelpBtn{
+    display:block; position:absolute; top:var(--hud-top); width:54px;
+  }
+  .touch-mode #touchChartBtn{ right:calc(var(--hud-right) + 60px); }
+  .touch-mode #touchHelpBtn{ right:var(--hud-right); }
+  .touch-mode #treasurePanel{
+    top:calc(var(--hud-top) + 60px); right:var(--hud-right);
+    min-width:0; padding:3px 8px;
+  }
+  .touch-mode #treasureLabel{ font-size:13px; margin-bottom:0; }
+  .touch-mode #toastArea{ top:calc(var(--hud-top) + 103px); width:min(80vw, 300px); gap:4px; }
+  .touch-mode .toast{ font-size:15px; padding:4px 9px; }
+  .touch-mode #touchControls{
+    position:absolute; left:var(--hud-left); right:var(--hud-right); bottom:var(--hud-bottom);
+    display:flex; align-items:flex-end; justify-content:space-between; gap:6px; pointer-events:none;
+  }
+  #touchHelm{
+    display:grid; grid-template-columns:repeat(3, var(--helm-cell)); grid-template-rows:repeat(3, var(--helm-cell));
+    pointer-events:auto; touch-action:none; border-radius:12px;
+    background:rgba(12,9,6,0.72); box-shadow:inset 0 0 0 1px var(--wood-light);
+  }
+  .hudButton{
+    min-height:44px; min-width:44px; padding:5px 7px; border:1px solid var(--wood-light); border-radius:8px;
+    background:#21170f; color:var(--parchment);
+    font: 16px/1.15 var(--font-body); cursor:pointer;
+    touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+  }
+  .hudButton:active, .hudButton.is-held{ background:#755022; color:#fff2c1; }
+  #touchHelm button{ width:100%; height:100%; padding:0; font-size:23px; touch-action:none; }
+  #helmAhead{ grid-area:1 / 2; } #helmLeft{ grid-area:2 / 1; }
+  #helmRight{ grid-area:2 / 3; } #helmBack{ grid-area:3 / 2; }
+  .helmCenter{ grid-area:2 / 2; place-self:center; color:var(--parchment-dark); pointer-events:none; }
+  #touchActions{ display:grid; grid-template-columns:repeat(2, minmax(60px, auto)); gap:5px; pointer-events:auto; }
+  #touchAction{ grid-column:1 / -1; background:var(--gold-bright); color:var(--ink); font-weight:bold; }
+  #touchAction:disabled{ background:#21170f; color:var(--parchment-dark); font-weight:normal; }
+  #touchActions.is-reloading [data-fire-side]{ color:var(--parchment-dark); }
+  #touchActions [data-fire-side] small{ display:block; font-size:12px; }
+  .voyageDialog{
+    inset:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    width:min(430px, calc(100% - max(12px, var(--safe-left)) - max(12px, var(--safe-right))));
+    max-height:calc(100dvh - max(12px, var(--safe-top)) - max(12px, var(--safe-bottom)));
+    margin:auto; padding:clamp(12px, 3vw, 24px); color:var(--parchment);
+  }
+  .voyageDialog::backdrop{ background:rgba(5,12,17,0.76); }
+  .voyageDialog[open]{ display:flex; flex-direction:column; }
+  .voyageDialog .panelScroll{ padding:0 2px; }
+  .voyageDialog h2{ margin:0 0 6px; }
+  .dialogActions{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .dialogActions .hudButton{ flex:1; }
+  .dialogActions .resume{ background:var(--gold-bright); color:var(--ink); font-weight:bold; }
+  .chartHeader{ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; }
+  .chartHeader h2{ margin:0; }
+  #expandedChart, #chartTreasureCanvas{ display:block; width:min(100%, 250px); height:auto; margin:0 auto; }
+  #expandedChart[hidden]{ display:none; }
+  #chartTreasure p{ margin-bottom:0; }
+  @media (max-width:610px), (max-height:690px), (pointer:coarse){
+    .overlay .panel{ padding:clamp(10px, 3vmin, 24px); }
+    .overlay .panel h1{ font-size:clamp(24px, 8vmin, 42px); letter-spacing:1px; }
+    .overlay .panel h2{ font-size:clamp(22px, 6vmin, 30px); margin-bottom:6px; }
+    .overlay .panel > .sub{ margin-bottom:6px; }
+    .overlay .panel p{ margin:6px 0; font-size:16px; }
+    .panelFooter .playBtn{ margin-top:6px; font-size:21px; padding:8px 22px; }
+    .desktopIntro{ display:none; }
+    .compactIntro{ display:block; }
+    #finalStats{ margin:6px 0; }
+  }
+  @media (max-width:500px){
+    body:not(.touch-mode) #statusPanel{ width:calc(100% - 142px); min-width:0; max-width:230px; padding-inline:8px; }
+    body:not(.touch-mode) #minimap{ width:100px; height:100px; }
+    body:not(.touch-mode) #treasurePanel{ top:149px; }
+    body:not(.touch-mode) #controlsBar{ width:calc(100% - 134px); flex-wrap:wrap; gap:4px 8px; padding:5px 8px; font-size:12px; }
+    #actionPrompt{ max-width:calc(100% - 20px); white-space:normal; text-align:center; }
+  }
+  @media (max-height:470px) and (orientation:landscape){
+    .touch-mode .hud{ --helm-cell:44px; }
+    .touch-mode #toastArea{ top:var(--hud-top); width:min(31vw, 270px); }
+    .touch-mode #statusPanel{ width:min(210px, 34vw); }
+    .overlay .panel > .sub{ margin-bottom:3px; }
+  }
+  @media (prefers-reduced-motion:reduce){
+    #mapReveal.showing, .toast{ animation:none; }
+  }
 </style>
 </head>
 <body>
 
-<canvas id="gameCanvas"></canvas>
+<canvas id="gameCanvas" aria-label="Blackwater Bay playfield" tabindex="-1"></canvas>
 
 <div class="hud">
   <div id="statusPanel">
@@ -239,12 +370,30 @@
 
   <button id="muteBtn" title="Toggle sound">🔊</button>
   <button id="toggleHelp" title="Toggle instructions">Help</button>
+  <button class="hudButton" id="touchChartBtn" type="button" aria-haspopup="dialog">Chart</button>
+  <button class="hudButton" id="touchHelpBtn" type="button" aria-haspopup="dialog">Help</button>
+  <div id="touchControls">
+    <div id="touchHelm" role="group" aria-label="Helm">
+      <button class="hudButton" id="helmAhead" type="button" aria-label="Sail forward" data-helm="ahead">↑</button>
+      <button class="hudButton" id="helmLeft" type="button" aria-label="Turn left" data-helm="left">←</button>
+      <span class="helmCenter" aria-hidden="true">✦</span>
+      <button class="hudButton" id="helmRight" type="button" aria-label="Turn right" data-helm="right">→</button>
+      <button class="hudButton" id="helmBack" type="button" aria-label="Brake or reverse" data-helm="back">↓</button>
+    </div>
+    <div id="touchActions" role="group" aria-label="Ship actions">
+      <button class="hudButton" type="button" data-fire-side="port" aria-label="Fire port broadside, ship's left">Port<small>Fire</small></button>
+      <button class="hudButton" type="button" data-fire-side="starboard" aria-label="Fire starboard broadside, ship's right">Starboard<small>Fire</small></button>
+      <button class="hudButton" id="touchAction" type="button" disabled>Action</button>
+    </div>
+  </div>
 </div>
 
 <div class="overlay" id="startOverlay">
   <div class="panel">
     <h1>⚓ Blackwater Bay ⚓</h1>
     <div class="sub">a pirate's voyage</div>
+    <div class="panelScroll">
+    <div class="desktopIntro">
     <p>The seas are thick with merchant galleons ripe for plunder, and navy frigates who'd love
        nothing more than to see you keel-hauled. Weaken a ship's hull, then close in to
        plunder her cargo before she slips away or goes down with it.</p>
@@ -262,7 +411,17 @@
     <p class="sub">Provoke a village and its archers will loose arrows at you (a sting, nothing more).
        But harm a whale or dolphin, and every creature in these waters will turn on you at once —
        and they won't stop until your ship is at the bottom of the sea.</p>
-    <button class="playBtn" id="startBtn">Set Sail</button>
+    </div>
+    <div class="compactIntro">
+      <p>Sail the bay, plunder ships, and hunt for buried treasure.</p>
+      <details>
+        <summary>How to Play</summary>
+        <p>On touchscreens, hold or drag the helm to sail. Tap Port or Starboard to fire from that side of the ship. Tap Plunder, Dig, or Repair when it appears.</p>
+        <p>With a keyboard and mouse, use WASD or the arrows to sail. Aim with the mouse, fire with left click or Space, and interact with E or right click.</p>
+      </details>
+    </div>
+    </div>
+    <div class="panelFooter"><button class="playBtn" id="startBtn" type="button">Set Sail</button></div>
   </div>
 </div>
 
@@ -277,11 +436,49 @@
 <div class="overlay hidden" id="endOverlay">
   <div class="panel">
     <h2 id="endTitle">Your Ship Has Sunk</h2>
-    <div id="finalStats"></div>
-    <p class="sub" id="endFlavor"></p>
-    <button class="playBtn" id="restartBtn">Sail Again</button>
+    <div class="panelScroll">
+      <dl id="finalStats">
+        <div><dt>Doubloons earned</dt><dd id="finalGold">0</dd></div>
+        <div><dt>Ships plundered</dt><dd id="finalPlunder">0</dd></div>
+        <div><dt>Time at sea</dt><dd id="finalTime">0s</dd></div>
+      </dl>
+      <p class="sub" id="endFlavor">The sea claims another pirate... but the legend of your plunder lives on.</p>
+    </div>
+    <div class="panelFooter"><button class="playBtn" id="restartBtn" type="button">Sail Again</button></div>
   </div>
 </div>
+
+<dialog class="panel voyageDialog" id="touchHelpDialog" aria-labelledby="touchHelpTitle">
+  <h2 id="touchHelpTitle">Controls</h2>
+  <div class="panelScroll">
+    <p><strong>Helm.</strong> Hold or drag up to sail, down to brake or reverse, and left or right to turn. Use a diagonal to sail and turn together.</p>
+    <p><strong>Cannons.</strong> Tap Port for the ship's left side or Starboard for its right. Both sides share a reload timer.</p>
+    <p><strong>Actions.</strong> Tap Plunder, Dig, or Repair when the action is available.</p>
+    <details>
+      <summary>Keyboard and mouse</summary>
+      <p>WASD or arrows to sail, mouse to aim, left click or Space to fire, E or right click to interact, and H for help.</p>
+    </details>
+  </div>
+  <form class="dialogActions" method="dialog">
+    <button class="hudButton" id="touchSoundBtn" type="button">Sound on</button>
+    <button class="hudButton resume" type="submit">Resume</button>
+  </form>
+</dialog>
+
+<dialog class="panel voyageDialog" id="touchChartDialog" aria-labelledby="touchChartTitle">
+  <div class="chartHeader">
+    <h2 id="touchChartTitle">Chart</h2>
+    <button class="hudButton" id="chartTreasureBtn" type="button" hidden aria-controls="chartTreasure">Treasure map</button>
+  </div>
+  <div class="panelScroll">
+    <canvas id="expandedChart" width="340" height="340" aria-label="Chart of the bay"></canvas>
+    <div id="chartTreasure" hidden>
+      <canvas id="chartTreasureCanvas" width="260" height="190" aria-label="Map of the buried treasure"></canvas>
+      <p>Follow the treasure arrow. Tap Dig when you reach the marked shore.</p>
+    </div>
+  </div>
+  <form class="dialogActions" method="dialog"><button class="hudButton resume" type="submit">Resume</button></form>
+</dialog>
 
 <script type="module">
 "use strict";
@@ -430,15 +627,7 @@ const Audio2 = {
 // ---------------------------------------------------------------------
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
-let W=0,H=0, DPR = Math.min(window.devicePixelRatio||1, CONFIG.runtime.devicePixelRatioCap);
-function resize(){
-  W = window.innerWidth; H = window.innerHeight;
-  canvas.width = W*DPR; canvas.height = H*DPR;
-  canvas.style.width = W+'px'; canvas.style.height = H+'px';
-  ctx.setTransform(DPR,0,0,DPR,0,0);
-}
-window.addEventListener('resize', resize);
-resize();
+let W = 0, H = 0;
 
 // ---------------------------------------------------------------------
 // World generation
@@ -1288,7 +1477,7 @@ function maybeGrantTreasureMap(){
     pulseT: 0, sparkleTimer: 0
   };
   Audio2.mapFound();
-  showToast("A Treasure Map! X marks Queen Victoria's stolen gold...");
+  showToast(touchMode ? 'Treasure map found! Open Chart to see it.' : "A Treasure Map! X marks Queen Victoria's stolen gold...");
   showTreasureMapReveal();
 }
 function digUpTreasure(){
@@ -1324,10 +1513,11 @@ function updateTreasureHunt(dt){
 }
 function showTreasureMapReveal(){
   const el = document.getElementById('mapReveal');
+  drawMapRevealCanvas();
+  if(touchMode) return;
   el.classList.remove('hidden','showing');
   void el.offsetWidth; // restart the CSS animation if it's already been shown once
   el.classList.add('showing');
-  drawMapRevealCanvas();
   clearTimeout(mapRevealTimer);
   mapRevealTimer = setTimeout(()=>{ el.classList.add('hidden'); el.classList.remove('showing'); }, CONFIG.treasure.revealDurationSeconds*1000);
 }
@@ -3389,6 +3579,27 @@ let gold = 0, kills = 0;
 let gameState = 'start'; // start, playing, ended
 let elapsed = 0;
 
+function resizePlayfield(){
+  const {width, height} = canvas.getBoundingClientRect();
+  if(!width || !height) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, CONFIG.runtime.devicePixelRatioCap);
+  // A little more sea is visible on narrow touchscreens, while desktop stays at 1:1.
+  const zoom = touchMode && width < height ? clamp(width / 480, 0.8, 1) : 1;
+  const viewWidth = width / zoom, viewHeight = height / zoom;
+  const pixelWidth = Math.max(1, Math.round(width * dpr));
+  const pixelHeight = Math.max(1, Math.round(height * dpr));
+  if(W === viewWidth && H === viewHeight && canvas.width === pixelWidth && canvas.height === pixelHeight) return;
+  if(W && H){
+    camera.x += (W - viewWidth) / 2;
+    camera.y += (H - viewHeight) / 2;
+  }
+  W = viewWidth;
+  H = viewHeight;
+  canvas.width = pixelWidth;
+  canvas.height = pixelHeight;
+  ctx.setTransform(pixelWidth / W, 0, 0, pixelHeight / H, 0, 0);
+}
+
 function awardGold(amount, x,y, message){
   gold += amount;
   floatingGold.push({ x,y, amount, life: 1.0 });
@@ -3570,32 +3781,167 @@ function resetGame(){
 // ---------------------------------------------------------------------
 // Input
 // ---------------------------------------------------------------------
-const keys = {};
+const keys = new Set();
+const sailingKeys = ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'];
+const touchCapability = window.matchMedia('(pointer: coarse)');
+const portraitViewport = window.matchMedia('(orientation: portrait)');
+const helm = document.getElementById('touchHelm');
+const helmButtons = Array.from(helm.querySelectorAll('[data-helm]'));
+const touchActions = document.getElementById('touchActions');
+const touchAction = document.getElementById('touchAction');
+const fireButtons = touchActions.querySelectorAll('[data-fire-side]');
+const touchHelpDialog = document.getElementById('touchHelpDialog');
+const touchChartDialog = document.getElementById('touchChartDialog');
+const expandedChart = document.getElementById('expandedChart');
+const expandedChartCtx = expandedChart.getContext('2d');
+const chartTreasure = document.getElementById('chartTreasure');
+const chartTreasureBtn = document.getElementById('chartTreasureBtn');
+const chartTreasureCanvas = document.getElementById('chartTreasureCanvas');
+const mapRevealCanvas = document.getElementById('mapRevealCanvas');
+let touchMode = false;
+let helmPointer = null;
+let helmTurn = 0, helmThrottle = 0;
 let mouseScreen = {x:0,y:0};
-let mouseDown = false;
+
+function voyagePaused(){
+  return touchHelpDialog.open || touchChartDialog.open;
+}
+function canControlShip(){
+  return gameState === 'playing' && player?.state === 'active' && !voyagePaused();
+}
+function setHelm(turn, throttle){
+  if(helmTurn === turn && helmThrottle === throttle) return;
+  helmTurn = turn;
+  helmThrottle = throttle;
+  const held = { ahead: throttle > 0, back: throttle < 0, left: turn < 0, right: turn > 0 };
+  for(const button of helmButtons) button.classList.toggle('is-held', held[button.dataset.helm]);
+}
+function releaseHelm(){
+  const pointer = helmPointer;
+  helmPointer = null;
+  setHelm(0, 0);
+  if(pointer !== null && helm.hasPointerCapture(pointer)) helm.releasePointerCapture(pointer);
+}
+function clearPlayerInput(){
+  keys.clear();
+  releaseHelm();
+  if(!player) return;
+  player.turnInput = 0;
+  player.throttle = 0;
+}
+function setTouchMode(enabled){
+  if(touchMode === enabled) return;
+  touchMode = enabled;
+  document.body.classList.toggle('touch-mode', enabled);
+  clearPlayerInput();
+  resizePlayfield();
+}
+function setVoyageState(state){
+  gameState = state;
+  document.body.dataset.voyage = state;
+  clearPlayerInput();
+}
+function steerFromPointer(e){
+  const bounds = helm.getBoundingClientRect();
+  const x = (e.clientX - bounds.left) / bounds.width - 0.5;
+  const y = (e.clientY - bounds.top) / bounds.height - 0.5;
+  const deadZone = 0.13;
+  const turn = Math.abs(x) > deadZone ? Math.sign(x) : 0;
+  const throttle = Math.abs(y) > deadZone ? -Math.sign(y) : 0;
+  setHelm(turn, throttle);
+}
+helm.addEventListener('pointerdown', e=>{
+  if(!canControlShip() || helmPointer !== null || e.button !== 0) return;
+  e.preventDefault();
+  helmPointer = e.pointerId;
+  helm.setPointerCapture(e.pointerId);
+  steerFromPointer(e);
+});
+helm.addEventListener('pointermove', e=>{
+  if(e.pointerId === helmPointer) steerFromPointer(e);
+});
+for(const event of ['pointerup','pointercancel','lostpointercapture']){
+  helm.addEventListener(event, e=>{
+    if(e.pointerId === helmPointer) releaseHelm();
+  });
+}
+const helmKeyVectors = { ahead:[0,1], back:[0,-1], left:[-1,0], right:[1,0] };
+helm.addEventListener('keydown', e=>{
+  const direction = helmKeyVectors[e.target.dataset.helm];
+  if(!direction || !['Space','Enter'].includes(e.code) || !canControlShip() || helmPointer !== null) return;
+  e.preventDefault();
+  setHelm(...direction);
+});
+helm.addEventListener('keyup', e=>{
+  if(['Space','Enter'].includes(e.code) && helmPointer === null) releaseHelm();
+});
+helm.addEventListener('focusout', ()=>{
+  if(helmPointer === null) releaseHelm();
+});
+
+touchCapability.addEventListener('change', e=>setTouchMode(e.matches));
+document.addEventListener('pointerdown', e=>{
+  if(e.pointerType === 'touch') setTouchMode(true);
+}, {capture:true, passive:true});
+window.addEventListener('blur', clearPlayerInput);
+window.addEventListener('pagehide', clearPlayerInput);
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden) clearPlayerInput();
+});
+portraitViewport.addEventListener('change', clearPlayerInput);
+window.addEventListener('orientationchange', clearPlayerInput);
+window.addEventListener('resize', resizePlayfield);
+new ResizeObserver(resizePlayfield).observe(canvas);
+
 window.addEventListener('keydown', e=>{
-  keys[e.code]=true;
-  if(e.code==='Space'){ e.preventDefault(); tryFire(); }
-  if(e.code==='KeyE'){ tryInteract(); }
-  if(e.code==='KeyH'){ toggleControlsBar(); }
+  if(e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || gameState !== 'playing') return;
+  if(e.code === 'KeyH' && !e.repeat && !touchChartDialog.open){
+    if(touchMode){
+      if(touchHelpDialog.open) touchHelpDialog.close();
+      else openVoyageDialog(touchHelpDialog);
+    } else {
+      toggleControlsBar();
+    }
+    return;
+  }
+  if(!canControlShip()) return;
+  if(sailingKeys.includes(e.code)){
+    e.preventDefault();
+    keys.add(e.code);
+  }
+  if(e.code === 'Space' && !e.target.closest?.('button, summary')){
+    e.preventDefault();
+    tryFire();
+  }
+  if(e.code === 'KeyE') tryInteract();
 });
-window.addEventListener('keyup', e=>{ keys[e.code]=false; });
-canvas.addEventListener('mousemove', e=>{ mouseScreen.x=e.clientX; mouseScreen.y=e.clientY; });
-canvas.addEventListener('mousedown', e=>{
-  if(e.button===0){ mouseDown=true; tryFire(); }
-  else if(e.button===2){ tryInteract(); }
+window.addEventListener('keyup', e=>keys.delete(e.code));
+canvas.addEventListener('pointermove', e=>{
+  if(e.pointerType !== 'touch') mouseScreen = {x:e.clientX,y:e.clientY};
 });
-canvas.addEventListener('mouseup', e=>{ if(e.button===0) mouseDown=false; });
+canvas.addEventListener('pointerdown', e=>{
+  if(e.pointerType === 'touch') return;
+  mouseScreen = {x:e.clientX,y:e.clientY};
+  if(e.button === 0) tryFire();
+  else if(e.button === 2) tryInteract();
+});
 canvas.addEventListener('contextmenu', e=>e.preventDefault());
 
-function tryFire(){
-  if(gameState!=='playing' || !player || player.state==='sinking') return;
-  const worldMouse = { x: mouseScreen.x+camera.x, y: mouseScreen.y+camera.y };
-  player.fireBroadside(worldMouse.x, worldMouse.y);
+function tryFire(side){
+  if(!canControlShip()) return;
+  if(side){
+    // Aim at a point perpendicular to the hull and reuse the existing guns and reload.
+    const angle = player.heading + (side === 'port' ? -Math.PI / 2 : Math.PI / 2);
+    player.fireBroadside(player.x + Math.cos(angle) * 100, player.y + Math.sin(angle) * 100);
+    return;
+  }
+  const bounds = canvas.getBoundingClientRect();
+  const x = (mouseScreen.x - bounds.left) * W / bounds.width;
+  const y = (mouseScreen.y - bounds.top) * H / bounds.height;
+  player.fireBroadside(camera.x + x, camera.y + y);
 }
-function tryInteract(){
-  if(gameState!=='playing'||!player) return;
-  // plunder check
+function availableInteraction(){
+  if(!canControlShip()) return null;
   let target=null, bd=CONFIG.interaction.plunderRange;
   for(const e of [...enemies,...fishingVessels]){
     if(e.state==='surrendering'){
@@ -3603,7 +3949,20 @@ function tryInteract(){
       if(d<bd){ bd=d; target=e; }
     }
   }
-  if(target){
+  if(target) return {kind:'Plunder', target, prompt:'Press E to plunder the '+target.name};
+  if(treasureHunt && dist(player.x,player.y,treasureHunt.markX,treasureHunt.markY) < TREASURE_DIG_RADIUS){
+    return {kind:'Dig', prompt:'Press E to dig up the buried treasure!'};
+  }
+  if(player.health < player.maxHealth && nearestDock(player.x,player.y,CONFIG.combat.dockRepairRange)){
+    return {kind:'Repair', prompt:'Press E to repair at the dock'};
+  }
+  return null;
+}
+function tryInteract(){
+  const action = availableInteraction();
+  if(!action) return;
+  if(action.kind === 'Plunder'){
+    const {target} = action;
     target.state='removed';
     const amount = Math.round(target.goldValue*CONFIG.combat.plunderGoldMultiplier);
     awardGold(amount, target.x, target.y, 'Plundered the '+target.name+'!');
@@ -3613,20 +3972,28 @@ function tryInteract(){
     maybeGrantTreasureMap();
     return;
   }
-  // treasure dig check
-  if(treasureHunt && dist(player.x,player.y, treasureHunt.markX, treasureHunt.markY) < TREASURE_DIG_RADIUS){
+  if(action.kind === 'Dig'){
     digUpTreasure();
     return;
   }
-  // repair check
-  const dock = nearestDock(player.x,player.y, CONFIG.combat.dockRepairRange);
-  if(dock && player.health < player.maxHealth){
-    const before = player.health;
-    player.health = Math.min(player.maxHealth, player.health + player.maxHealth*CONFIG.combat.dockRepairFraction);
-    if(player.health>before) showToast('Repairs made at dock. Hull patched up!');
-    updateHUDNumbers();
-  }
+  player.health = Math.min(player.maxHealth, player.health + player.maxHealth*CONFIG.combat.dockRepairFraction);
+  showToast('Repairs made at dock. Hull patched up!');
+  updateHUDNumbers();
 }
+function bindTouchAction(button, action){
+  // A second finger must work while the first has the helm, even if the
+  // browser only generates a compatibility click for the primary pointer.
+  button.addEventListener('pointerdown', e=>{
+    if(e.button !== 0) return;
+    e.preventDefault();
+    action();
+  });
+  button.addEventListener('click', e=>{
+    if(e.detail === 0) action(); // Keyboard and assistive technology.
+  });
+}
+for(const button of fireButtons) bindTouchAction(button, ()=>tryFire(button.dataset.fireSide));
+bindTouchAction(touchAction, tryInteract);
 
 // ---------------------------------------------------------------------
 // HUD
@@ -3644,16 +4011,62 @@ function updateHUDNumbers(){
   goldValueEl.textContent = gold;
   killValueEl.textContent = kills;
 }
-function controlsBarVisible(){ return document.getElementById('controlsBar').style.display!=='none'; }
 function toggleControlsBar(){
   const el = document.getElementById('controlsBar');
   el.style.display = (el.style.display==='none') ? 'flex':'none';
 }
-document.getElementById('toggleHelp').addEventListener('click', toggleControlsBar);
-document.getElementById('muteBtn').addEventListener('click', function(){
+const muteBtn = document.getElementById('muteBtn');
+const touchSoundBtn = document.getElementById('touchSoundBtn');
+function updateSoundControls(){
+  muteBtn.textContent = Audio2.muted ? '🔇' : '🔊';
+  muteBtn.setAttribute('aria-label', Audio2.muted ? 'Unmute sound' : 'Mute sound');
+  muteBtn.setAttribute('aria-pressed', String(Audio2.muted));
+  touchSoundBtn.textContent = Audio2.muted ? 'Sound off' : 'Sound on';
+  touchSoundBtn.setAttribute('aria-pressed', String(!Audio2.muted));
+}
+function toggleSound(){
   Audio2.muted = !Audio2.muted;
-  this.textContent = Audio2.muted ? '🔇':'🔊';
+  if(!Audio2.muted) enableGameAudio();
+  updateSoundControls();
+  if(!voyagePaused() && gameState === 'playing') canvas.focus({preventScroll:true});
+}
+function enableGameAudio(){
+  Audio2.init();
+  if(Audio2.ctx && Audio2.ctx.state !== 'running'){
+    Audio2.ctx.resume().catch(()=>{});
+  }
+}
+function showTreasureChart(showTreasure){
+  expandedChart.hidden = showTreasure;
+  chartTreasure.hidden = !showTreasure;
+  chartTreasureBtn.textContent = showTreasure ? 'Bay chart' : 'Treasure map';
+  touchChartDialog.querySelector('.panelScroll').scrollTop = 0;
+}
+function openVoyageDialog(dialog){
+  if(gameState !== 'playing' || voyagePaused()) return;
+  clearPlayerInput();
+  if(dialog === touchChartDialog){
+    chartTreasureBtn.hidden = !treasureHunt;
+    showTreasureChart(false);
+    if(treasureHunt) chartTreasureCanvas.getContext('2d').drawImage(mapRevealCanvas, 0, 0);
+  }
+  dialog.showModal();
+}
+document.getElementById('toggleHelp').addEventListener('click', ()=>{
+  toggleControlsBar();
+  canvas.focus({preventScroll:true});
 });
+document.getElementById('touchHelpBtn').addEventListener('click', ()=>openVoyageDialog(touchHelpDialog));
+document.getElementById('touchChartBtn').addEventListener('click', ()=>openVoyageDialog(touchChartDialog));
+chartTreasureBtn.addEventListener('click', ()=>showTreasureChart(chartTreasure.hidden));
+for(const button of [muteBtn, touchSoundBtn]) button.addEventListener('click', toggleSound);
+for(const dialog of [touchHelpDialog, touchChartDialog]){
+  dialog.addEventListener('close', ()=>{
+    clearPlayerInput();
+    enableGameAudio();
+    canvas.focus({preventScroll:true});
+  });
+}
 
 // ---------------------------------------------------------------------
 // Rendering: water
@@ -4277,39 +4690,22 @@ let lastTime = performance.now();
 let spawnTimer = CONFIG.runtime.spawnTimerInitialSeconds;
 
 function updateActionPrompt(){
-  if(!player || gameState!=='playing'){ actionPromptEl.style.display='none'; return; }
-  let target=null, bd=CONFIG.interaction.plunderRange;
-  for(const e of [...enemies,...fishingVessels]){
-    if(e.state==='surrendering'){
-      const d = dist(player.x,player.y,e.x,e.y);
-      if(d<bd){ bd=d; target=e; }
-    }
-  }
-  if(target){
-    actionPromptEl.textContent = 'Press E to plunder the '+target.name;
-    actionPromptEl.style.display='block';
-    return;
-  }
-  if(treasureHunt && dist(player.x,player.y, treasureHunt.markX, treasureHunt.markY) < TREASURE_DIG_RADIUS){
-    actionPromptEl.textContent = 'Press E to dig up the buried treasure!';
-    actionPromptEl.style.display='block';
-    return;
-  }
-  const dock = nearestDock(player.x,player.y,CONFIG.combat.dockRepairRange);
-  if(dock && player.health<player.maxHealth){
-    actionPromptEl.textContent = 'Press E to repair at the dock';
-    actionPromptEl.style.display='block';
-    return;
-  }
-  actionPromptEl.style.display='none';
+  const action = availableInteraction();
+  const label = action?.kind ?? 'Action';
+  if(touchAction.textContent !== label) touchAction.textContent = label;
+  touchAction.disabled = !action;
+  if(action && actionPromptEl.textContent !== action.prompt) actionPromptEl.textContent = action.prompt;
+  actionPromptEl.style.display = action ? 'block' : 'none';
 }
 
 function endGame(){
-  gameState='ended';
-  document.getElementById('endTitle').textContent = 'Your Ship Has Sunk';
-  document.getElementById('endFlavor').textContent = 'The sea claims another pirate... but the legend of your plunder lives on.';
-  document.getElementById('finalStats').textContent = `Doubloons earned: ${gold}   •   Ships plundered: ${kills}   •   Time at sea: ${Math.floor(elapsed)}s`;
+  setVoyageState('ended');
+  updateActionPrompt();
+  document.getElementById('finalGold').textContent = gold;
+  document.getElementById('finalPlunder').textContent = kills;
+  document.getElementById('finalTime').textContent = `${Math.floor(elapsed)}s`;
   document.getElementById('endOverlay').classList.remove('hidden');
+  document.getElementById('restartBtn').focus({preventScroll:true});
 }
 
 function frame(now){
@@ -4317,23 +4713,27 @@ function frame(now){
   lastTime = now;
   requestAnimationFrame(frame);
 
-  waterTime += dt;
-  updateWildlife(dt);
-  updateVillages(dt);
-
-  if(gameState==='playing'){
+  const paused = voyagePaused();
+  if(!paused){
+    waterTime += dt;
+    updateWildlife(dt);
+    updateVillages(dt);
+  }
+  if(gameState==='playing' && !paused){
     elapsed += dt;
     updateWind(dt);
 
-    // player input
-    player.turnInput = 0;
-    if(keys['KeyA']||keys['ArrowLeft']) player.turnInput -= 1;
-    if(keys['KeyD']||keys['ArrowRight']) player.turnInput += 1;
-    if(keys['KeyW']||keys['ArrowUp']) player.throttle = 1;
-    else if(keys['KeyS']||keys['ArrowDown']) player.throttle = CONFIG.runtime.playerReverseThrottle;
-    else player.throttle = 0;
+    const left = keys.has('KeyA') || keys.has('ArrowLeft');
+    const right = keys.has('KeyD') || keys.has('ArrowRight');
+    const ahead = keys.has('KeyW') || keys.has('ArrowUp');
+    const back = keys.has('KeyS') || keys.has('ArrowDown');
+    const throttle = helmThrottle || (ahead ? 1 : back ? -1 : 0);
+    player.turnInput = helmTurn || Number(right) - Number(left);
+    player.throttle = throttle < 0 ? CONFIG.runtime.playerReverseThrottle : throttle;
 
+    const wasActive = player.state === 'active';
     player.update(dt, {player});
+    if(wasActive && player.state !== 'active') clearPlayerInput();
     for(const e of enemies) e.update(dt, {player});
     for(const f of fishingVessels) f.update(dt, {player});
 
@@ -4372,12 +4772,20 @@ function frame(now){
     // HUD
     healthFillEl.style.width = clamp(player.health/player.maxHealth*100,0,100)+'%';
     reloadFillEl.style.width = clamp((1-player.cannonCooldown/player.cannonCooldownMax)*100,0,100)+'%';
+    const reloading = player.cannonCooldown > 0;
+    if(touchActions.classList.contains('is-reloading') !== reloading){
+      touchActions.classList.toggle('is-reloading', reloading);
+      for(const button of fireButtons){
+        if(reloading) button.setAttribute('aria-disabled', 'true');
+        else button.removeAttribute('aria-disabled');
+      }
+    }
     updateActionPrompt();
 
     if(player.state==='removed'){
       endGame();
     }
-  } else {
+  } else if(!paused) {
     updateParticles(dt);
   }
 
@@ -4395,24 +4803,30 @@ function frame(now){
   if(gameState==='playing' || gameState==='ended'){
     const drawable = allShips().filter(s=>s.state!=='removed').sort((a,b)=> a.y-b.y);
     for(const s of drawable) s.draw(ctx, camera);
-    drawFloatingGold(ctx, gameState==='playing'?dt:0);
-    drawMinimap();
+    drawFloatingGold(ctx, gameState==='playing' && !paused ? dt : 0);
+    if(!touchMode || (touchChartDialog.open && !expandedChart.hidden)) drawMinimap();
+    if(touchChartDialog.open && !expandedChart.hidden){
+      expandedChartCtx.drawImage(miniCanvas, 0, 0, expandedChart.width, expandedChart.height);
+    }
   }
 }
 
-document.getElementById('startBtn').addEventListener('click', ()=>{
-  Audio2.init();
+function beginVoyage(){
+  enableGameAudio();
+  resetGame();
+  setVoyageState('playing');
   document.getElementById('startOverlay').classList.add('hidden');
-  resetGame();
-  gameState='playing';
-});
-document.getElementById('restartBtn').addEventListener('click', ()=>{
   document.getElementById('endOverlay').classList.add('hidden');
-  resetGame();
-  gameState='playing';
-});
+  canvas.focus({preventScroll:true});
+}
+document.getElementById('startBtn').addEventListener('click', beginVoyage);
+document.getElementById('restartBtn').addEventListener('click', beginVoyage);
 
-// idle camera drift on start screen
+setVoyageState('start');
+setTouchMode(touchCapability.matches);
+resizePlayfield();
+updateSoundControls();
+// Start with the water at the center of the bay.
 camera.x = WORLD.size/2 - W/2; camera.y = WORLD.size/2 - H/2;
 requestAnimationFrame(frame);
 </script>
