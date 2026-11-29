@@ -212,3 +212,34 @@ The moving-ship renderer intentionally does not use a vertical/three-quarter pro
 ### Fishing vessels
 
 `spawning.fishingVessels` controls the fishing-boat population, school approach/pass distances, fish cargo capacity, net/unload animation timing, per-pass catch amounts, and fishing-net visual tuning (`netTrailLengthFactor` and `netSpreadFactor`). `ships.fishing` holds the shared Ship stats. `ships.visual.fishing` points to the true top-down `assets/ships/fishing.png` sprite. The old three-line static ship wake overlay is intentionally not configurable because it is disabled; wake particles remain part of the shared movement renderer.
+
+
+## Navigation tuning (Milestones 1–2)
+
+The runtime navigation settings under `ships.ai.navigation` include:
+
+- `lookAheadPoints`: maximum number of existing safe route points that patrol steering may look ahead to;
+- `turnSlowStartRadians`: heading error at which navigation begins reducing throttle;
+- `turnSlowMinFactor`: minimum navigation throttle factor at a 180° course error;
+- `courseChangeCooldownSeconds`: minimum time between forward lookahead target changes;
+- `ringOffset`: extra clearance beyond the ship collision envelope for route-ring points.
+
+Current values are documented in `NAVIGATION.md`. These values affect AI route following and do not change the base ship movement physics.
+
+## Navigation dynamic-target tuning (Milestone 4)
+
+The shared AI navigation configuration includes two controls for moving attack/flee destinations:
+
+```text
+dynamicTargetRefreshSeconds = 0.35
+dynamicTargetRefreshDistance = 45
+```
+
+These values limit route rebuild frequency for warship orbit targets and merchant flee destinations. They are performance/navigation tuning values, not new AI decision rules.
+
+
+## Navigation completion note
+
+The current navigation configuration represents the completed six-milestone navigation stack. The `ai.navigation` block controls direct-route planning, route safety, patrol lookahead/tuning, dynamic target refresh, and universal stuck recovery. Do not remove or repurpose these fields while refactoring ship AI without updating `NAVIGATION.md`, `NAVIGATION_MILESTONES.md`, and the automated navigation tests.
+
+The current production regression gate is recorded in `tests/NAVIGATION_M6_STRESS_REPORT.md`.

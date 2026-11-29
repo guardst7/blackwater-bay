@@ -293,8 +293,7 @@
 // ---------------------------------------------------------------------
 // External gameplay configuration
 // ---------------------------------------------------------------------
-const DEFAULT_CONFIG = {"version":1,"runtime":{"maxDeltaSeconds":0.05,"devicePixelRatioCap":2,"worldSize":6400,"worldSeed":20260916,"worldBoundary":40,"spawnTimerInitialSeconds":6,"cameraFollowLeadDistance":40,"cameraFollowSmoothing":4,"physicsReferenceHz":60,"playerReverseThrottle":-0.5},"worldGeneration":{"islandCount":15,"maxIslandPlacementAttempts":400,"islandEdgeMargin":500,"centerSpawnExclusionRadius":700,"islandSeparationPadding":500,"islandRadiusMin":150,"islandRadiusMax":320,"coastlineSamples":32,"coastlineHarmonics":[{"frequencyMin":2,"frequencyMax":4,"amplitudeMin":0.1,"amplitudeMax":0.2},{"frequencyMin":4,"frequencyMax":7,"amplitudeMin":0.05,"amplitudeMax":0.11},{"frequencyMin":7,"frequencyMax":12,"amplitudeMin":0.02,"amplitudeMax":0.05}],"coastlineMinimumRadiusFactor":0.35,"treeCountMin":7,"treeCountMax":18,"treePlacementRadiusMin":0.35,"treePlacementRadiusMax":0.82,"treeScaleMin":0.75,"treeScaleMax":1.35,"rockIslandChance":0.55,"rockCountMin":2,"rockCountMax":5,"rockPlacementRadiusMin":0.9,"rockPlacementRadiusMax":1.02,"rockScaleMin":0.6,"rockScaleMax":1.2,"textureDensityPerRadius":0.35,"texturePlacementRadiusFactor":0.94,"textureRadiusMin":1,"textureRadiusMax":3,"dockCount":6,"dockLengthMin":140,"dockLengthMax":220,"villageMinimumIslandRadius":205,"villageChance":0.45,"villageCenterAngleJitter":0,"villageHutCountMin":5,"villageHutCountMax":10,"villageHutAngleSpread":0.6,"villageHutRadiusMin":0.5,"villageHutRadiusMax":0.86,"villageHutRotationJitter":0.3,"villageHutScaleMin":0.85,"villageHutScaleMax":1.25,"villageHutSmokeChance":0.3,"villageHutInitialSmokeMin":0,"villageHutInitialSmokeMax":2,"villageHutInitialArcherCooldownMin":0,"villageHutInitialArcherCooldownMax":2,"villageTentCountMin":1,"villageTentCountMax":4,"villageTentAngleSpread":0.7,"villageTentRadiusMin":0.4,"villageTentRadiusMax":0.78,"villageTentRotationJitter":0.4,"villageTentScaleMin":0.85,"villageTentScaleMax":1.2,"campfireJitterMin":-8,"campfireJitterMax":8,"villageEmberIntervalMin":0.12,"villageEmberIntervalMax":0.28,"villageAlertDuration":14,"villageSmokeIntervalMin":1.2,"villageSmokeIntervalMax":2.2,"villageAlertIslandRadiusFactor":1.3,"villageCampfireInitialEmberMin":0,"villageCampfireInitialEmberMax":1,"islandCollisionBroadPhaseFactor":1.6,"islandCollisionRadiusFactor":0.6,"spawnClearanceDefault":500},"spawning":{"findClearSpawnMaxAttempts":200,"findClearSpawnJitterMin":-1500,"findClearSpawnJitterMax":1500,"findClearSpawnBoundary":300,"initialEnemyCount":7,"enemyPopulationCap":9,"enemySpawnIntervalMin":7,"enemySpawnIntervalMax":14,"enemyWarshipChance":0.42,"enemySpawnWaterMargin":400,"enemySpawnClearance":260,"enemySpawnPlayerExclusionRadius":900,"enemySpawnPlayerPushDistance":1200,"wildlife":{"whaleCount":6,"whaleSpawnMargin":600,"whaleSpawnClearance":300,"whaleSpeed":34,"whaleTurnRate":0.35,"whaleBodyLength":78,"whaleBodyWidth":26,"dolphinPodCount":5,"dolphinSpawnMargin":500,"dolphinSpawnClearance":220,"dolphinPodSizeMin":3,"dolphinPodSizeMax":6,"dolphinPodSpread":40,"dolphinSpeed":62,"dolphinTurnRate":0.9,"dolphinBodyLength":30,"dolphinBodyWidth":11,"dolphinLeapChance":0.7,"whaleUnderInitialMin":4,"whaleUnderInitialMax":14,"dolphinUnderInitialMin":2,"dolphinUnderInitialMax":7,"whaleSurfaceMin":4,"whaleSurfaceMax":7.5,"whaleDiveUnderMin":10,"whaleDiveUnderMax":22,"dolphinSurfaceMin":4,"dolphinSurfaceMax":9,"dolphinNextLeapMin":0.6,"dolphinNextLeapMax":2.2,"dolphinRetryLeapMin":1,"dolphinRetryLeapMax":2.4,"dolphinPostLeapMin":2,"dolphinPostLeapMax":5,"dolphinUnderReturnMin":4,"dolphinUnderReturnMax":10,"dolphinLeapDuration":0.7,"whaleRisingDuration":1.1,"whaleDiveDuration":1.0,"whaleBlowChance":0.55,"whaleInitialBlowDelay":0.15,"whaleBlowIntervalMin":1.5,"whaleBlowIntervalMax":2.6,"whaleRippleIntervalMin":0.5,"whaleRippleIntervalMax":0.9,"wildlifeWanderMin":3,"wildlifeWanderMax":7,"enragedWanderMin":2,"enragedWanderMax":4,"initialWanderMin":2,"initialWanderMax":6,"initialRippleMin":0.4,"initialRippleMax":1.2,"whaleSurfaceVisibilityTarget":0.95,"whaleUnderVisibilityTarget":0.12,"dolphinSurfaceVisibilityTarget":1,"wanderAngleMin":-1.1,"wanderAngleMax":1.1,"whaleUnderSpeedFactor":0.85,"whaleNonUnderSpeedFactor":0.5,"whaleUnderVisibilityLerpRate":1.5,"whaleRisingVisibilityLerpRate":2.2,"whaleSurfacedVisibilityLerpRate":2.0,"whaleDivingVisibilityLerpRate":1.6,"dolphinUnderSpeedFactor":0.9,"dolphinNormalSpeedFactor":1.05,"dolphinLeapSpeedFactor":1.5,"dolphinUnderVisibilityLerpRate":1.8,"dolphinSurfaceVisibilityLerpRate":3.0,"fishSchools":{"schoolCount":9,"schoolSpawnMargin":700,"schoolSpawnClearance":360,"schoolSeparation":520,"fishCountMin":14,"fishCountMax":24,"schoolRadiusMin":42,"schoolRadiusMax":78,"fishBodyLengthMin":6,"fishBodyLengthMax":10,"fishBodyWidthMin":2.2,"fishBodyWidthMax":3.6,"fishSpeedMin":9,"fishSpeedMax":16,"turnRate":0.075,"wanderMin":12,"wanderMax":24,"wanderAngleMin":-0.42,"wanderAngleMax":0.42,"boundaryMargin":220,"memberDrift":5,"memberAngleJitter":0.38,"bodyAlpha":0.68,"spawnJitterMin":-1500,"spawnJitterMax":1500}},"enemySpawnMaxAttempts":40,"enemyInitialRingMin":1050,"enemyInitialRingMax":1800,"enemySpawnSeparation":180,"fishingVessels":{"count":3,"spawnMargin":520,"spawnClearance":340,"spawnPlayerExclusionRadius":700,"spawnSeparation":240,"maxActive":3,"schoolSearchDistance":2200,"schoolApproachOffset":105,"schoolPassPadding":90,"deployDuration":0.95,"retrieveDuration":0.85,"unloadDuration":2.2,"dockArrivalDistance":78,"fishHoldCapacity":120,"fishPerPassMin":16,"fishPerPassMax":28,"passThrottle":0.72,"approachThrottle":0.58,"dockThrottle":0.82,"unloadParticleInterval":0.14,"wakeScale":0.85,"netSprite":"assets/ships/fishing_net.png","netTrailLengthFactor":1.42,"netSpreadFactor":1.65,"netAlpha":0.92}},"treasure":{"mapDropChance":0.65,"digRadius":170,"shoreRadiusMin":0.8,"shoreRadiusMax":0.95,"rewardMin":220,"rewardMax":480,"burstParticleCount":30,"burstSpeedMin":40,"burstSpeedMax":170,"burstVerticalSpeedMin":120,"burstVerticalSpeedMax":260,"sparkleIntervalMin":0.3,"sparkleIntervalMax":0.65,"sparkleSpeedMin":4,"sparkleSpeedMax":16,"sparkleVerticalSpeedMin":20,"sparkleVerticalSpeedMax":46,"sparkleLifeMin":0.6,"sparkleLifeMax":1.0,"revealDurationSeconds":4.8},"combat":{"arrowRange":380,"arrowSpeed":300,"arrowDamage":1,"arrowAimSpreadRadians":0.09,"arrowLeadMaxSeconds":1.1,"arrowLeadFactor":0.5,"arrowCooldownMin":1.6,"arrowCooldownMax":2.8,"arrowTrailLength":5,"cannonballLifeSeconds":2.2,"cannonballRadius":4.5,"cannonballTrailLength":6,"cannonballIslandCollisionRadius":2,"cannonballWildlifeCollisionRadiusFactor":0.6,"villageAlertHutRadius":70,"sinkingDurationSeconds":2.0,"surrenderHealthFraction":0.25,"surrenderGoldFraction":0.6,"plunderGoldMultiplier":1.5,"dockRepairRange":170,"dockRepairFraction":0.35,"shipCollisionDamping":0.9,"islandCollisionSpeedFactor":0.35,"playerHitKnockbackSpeed":55,"wildlife":{"whaleEnragedSpeedMultiplier":2.1,"dolphinEnragedSpeedMultiplier":1.9,"whaleRamDamageMin":16,"whaleRamDamageMax":24,"dolphinRamDamageMin":7,"dolphinRamDamageMax":12,"ramCooldownSeconds":1.5,"ramHitRadiusFactor":0.55},"waterSplashParticleCount":8,"hitSplashParticleCount":10,"sinkingBubbleChance":0.3,"sinkingBubbleOffsetMin":-10,"sinkingBubbleOffsetMax":10,"sinkingBubbleRiseSpeed":-10,"arrowLifetimePaddingSeconds":0.15,"arrowIslandCollisionRadius":1,"cannonballOutOfBoundsMargin":0,"shipHitRadiusFactor":0.55,"ramming":{"enabled":true,"minImpactSpeed":18,"baseDamage":4,"speedDamage":28,"rammingShipDamageMultiplier":0.35,"broadsideDamageMultiplier":1.45,"bowSternDamageMultiplier":0.75,"broadsideThreshold":0.35,"bowSternThreshold":0.8,"cooldownSeconds":0.9}},"ships":{"player":{"hullLength":52,"hullWidth":19,"maxHealth":120,"maxSpeed":165,"turnRate":1.7,"cannonRange":520,"cannonDamage":13,"cannonCooldown":1.1},"warship":{"hullLength":58,"hullWidth":20,"maxHealth":90,"maxSpeed":150,"turnRate":1.5,"cannonRange":480,"cannonDamage":9,"cannonCooldown":1.5,"goldMin":70,"goldMax":130,"aggroRange":650},"merchant":{"hullLength":64,"hullWidth":24,"maxHealth":55,"maxSpeed":95,"turnRate":1.0,"cannonRange":0,"cannonDamage":0,"cannonCooldown":999,"goldMin":50,"goldMax":110,"aggroRange":1},"cannon":{"count":3,"spreadRadians":0.1,"muzzleSpeed":380,"alongHullFactor":0.28,"sideOffset":4,"muzzleSmokeCount":6},"movement":{"windBonusFactor":0.22,"accelerationWhenThrottled":60,"accelerationWhenIdle":30,"idleDragPer60Hz":0.985,"turnFactorBase":0.35,"turnFactorSpeedWeight":0.65,"wakeIntervalSeconds":0.07,"wakeMinSpeed":8},"ai":{"waypointArrivalDistance":120,"dockWaypointChance":0.5,"dockWaypointJitterMin":-60,"dockWaypointJitterMax":60,"randomWaypointMargin":400,"patrolSteerThrottle":0.55,"attackExitMultiplier":1.6,"attackOrbitRadiusFactor":0.7,"attackCloseSteerThrottle":0.4,"attackFarSteerThrottle":1.0,"attackBroadsideAngleTolerance":0.5,"fleeDistance":400,"fleeExitMultiplier":2.0,"steerInputGain":2.2,"hardTurnAngle":2.4,"hardTurnThrottle":0.3,"attackBroadsideAimMode":"always_align","navigation":{"enabled":true,"sampleCount":24,"clearancePadding":38,"edgeSampleStep":28,"nearestNeighborCount":6,"arrivalDistance":55,"replanCooldownSeconds":0.5,"validationIntervalSeconds":0.55,"relevanceCorridorPadding":260,"maxRelevantIslands":6,"ringOffset":18}},"defaults":{"hullLength":44,"hullWidth":18,"cannonRange":520,"cannonDamage":8,"cannonCooldown":1.3,"aggroRange":620},"visual":{"player":{"scale":2.3,"mastCount":1,"mastPositions":[0.03],"sailScale":1.0,"sprite":"assets/ships/player.png"},"warship":{"scale":2.3,"mastCount":3,"mastPositions":[-0.2,0.0,0.17],"sailScale":0.94,"sprite":"assets/ships/warship.png"},"merchant":{"scale":2.3,"mastCount":2,"mastPositions":[-0.19,0.16],"sailScale":0.92,"sprite":"assets/ships/merchant.png"},"common":{"shadowOffsetX":3.5,"shadowOffsetY":4.5,"outlineWidth":1.15,"deckInset":0.78,"plankSpacing":4.2,"mastRadius":1.55,"sailBillow":0.22,"sailStrokeWidth":0.65,"riggingWidth":0.65,"wakeLength":1.35,"wakeWidth":0.7,"topDownSailSpanFactor":0.92,"topDownSailLongFactor":0.25},"fishing":{"scale":1.85,"mastCount":1,"mastPositions":[0.0],"sailScale":0.9,"sprite":"assets/ships/fishing.png"}},"fishing":{"hullLength":56,"hullWidth":20,"maxHealth":58,"maxSpeed":82,"turnRate":1.05,"cannonRange":0,"cannonDamage":0,"cannonCooldown":999,"goldMin":45,"goldMax":85,"aggroRange":1}},"interaction":{"plunderRange":140,"actionPromptPlunderRange":140,"treasurePromptRadius":170,"toastDurationSeconds":3.1},"wind":{"directionChangeIntervalMin":20,"directionChangeIntervalMax":40,"directionTurnRateFactor":0.05},"particles":{"defaultDrag":0.98,"defaultGravityZ":280},"audio":{"enabledByDefault":true,"wildlifeEnabled":false,"cannonNoiseDuration":0.5,"cannonNoiseGain":0.5,"cannonFilterFrequency":900,"cannonToneFrequency":90,"cannonToneDuration":0.35,"hitNoiseDuration":0.25,"hitNoiseGain":0.35,"hitFilterFrequency":2200,"splashNoiseDuration":0.35,"splashNoiseGain":0.18,"splashFilterFrequency":500,"softSplashNoiseDuration":0.3,"softSplashNoiseGain":0.08,"softSplashFilterFrequency":700,"blowNoiseDuration":0.55,"blowNoiseGain":0.16,"blowFilterFrequency":2600,"sinkNoiseDuration":1.1,"sinkNoiseGain":0.3,"sinkFilterFrequency":300,"coinTone1Frequency":1400,"coinTone1Duration":0.09,"coinTone1Gain":0.12,"coinTone2Frequency":1800,"coinTone2Duration":0.12,"coinTone2Gain":0.1}};
-
+const DEFAULT_CONFIG = {"version":1,"runtime":{"maxDeltaSeconds":0.05,"devicePixelRatioCap":2,"worldSize":6400,"worldSeed":20260916,"worldBoundary":40,"spawnTimerInitialSeconds":6,"cameraFollowLeadDistance":40,"cameraFollowSmoothing":4,"physicsReferenceHz":60,"playerReverseThrottle":-0.5},"worldGeneration":{"islandCount":15,"maxIslandPlacementAttempts":400,"islandEdgeMargin":500,"centerSpawnExclusionRadius":700,"islandSeparationPadding":500,"islandRadiusMin":150,"islandRadiusMax":320,"coastlineSamples":32,"coastlineHarmonics":[{"frequencyMin":2,"frequencyMax":4,"amplitudeMin":0.1,"amplitudeMax":0.2},{"frequencyMin":4,"frequencyMax":7,"amplitudeMin":0.05,"amplitudeMax":0.11},{"frequencyMin":7,"frequencyMax":12,"amplitudeMin":0.02,"amplitudeMax":0.05}],"coastlineMinimumRadiusFactor":0.35,"treeCountMin":7,"treeCountMax":18,"treePlacementRadiusMin":0.35,"treePlacementRadiusMax":0.82,"treeScaleMin":0.75,"treeScaleMax":1.35,"rockIslandChance":0.55,"rockCountMin":2,"rockCountMax":5,"rockPlacementRadiusMin":0.9,"rockPlacementRadiusMax":1.02,"rockScaleMin":0.6,"rockScaleMax":1.2,"textureDensityPerRadius":0.35,"texturePlacementRadiusFactor":0.94,"textureRadiusMin":1,"textureRadiusMax":3,"dockCount":6,"dockLengthMin":140,"dockLengthMax":220,"villageMinimumIslandRadius":205,"villageChance":0.45,"villageCenterAngleJitter":0,"villageHutCountMin":5,"villageHutCountMax":10,"villageHutAngleSpread":0.6,"villageHutRadiusMin":0.5,"villageHutRadiusMax":0.86,"villageHutRotationJitter":0.3,"villageHutScaleMin":0.85,"villageHutScaleMax":1.25,"villageHutSmokeChance":0.3,"villageHutInitialSmokeMin":0,"villageHutInitialSmokeMax":2,"villageHutInitialArcherCooldownMin":0,"villageHutInitialArcherCooldownMax":2,"villageTentCountMin":1,"villageTentCountMax":4,"villageTentAngleSpread":0.7,"villageTentRadiusMin":0.4,"villageTentRadiusMax":0.78,"villageTentRotationJitter":0.4,"villageTentScaleMin":0.85,"villageTentScaleMax":1.2,"campfireJitterMin":-8,"campfireJitterMax":8,"villageEmberIntervalMin":0.12,"villageEmberIntervalMax":0.28,"villageAlertDuration":14,"villageSmokeIntervalMin":1.2,"villageSmokeIntervalMax":2.2,"villageAlertIslandRadiusFactor":1.3,"villageCampfireInitialEmberMin":0,"villageCampfireInitialEmberMax":1,"islandCollisionBroadPhaseFactor":1.6,"islandCollisionRadiusFactor":0.6,"spawnClearanceDefault":500},"spawning":{"findClearSpawnMaxAttempts":200,"findClearSpawnJitterMin":-1500,"findClearSpawnJitterMax":1500,"findClearSpawnBoundary":300,"initialEnemyCount":7,"enemyPopulationCap":9,"enemySpawnIntervalMin":7,"enemySpawnIntervalMax":14,"enemyWarshipChance":0.42,"enemySpawnWaterMargin":400,"enemySpawnClearance":260,"enemySpawnPlayerExclusionRadius":900,"enemySpawnPlayerPushDistance":1200,"wildlife":{"whaleCount":6,"whaleSpawnMargin":600,"whaleSpawnClearance":300,"whaleSpeed":34,"whaleTurnRate":0.35,"whaleBodyLength":78,"whaleBodyWidth":26,"dolphinPodCount":5,"dolphinSpawnMargin":500,"dolphinSpawnClearance":220,"dolphinPodSizeMin":3,"dolphinPodSizeMax":6,"dolphinPodSpread":40,"dolphinSpeed":62,"dolphinTurnRate":0.9,"dolphinBodyLength":30,"dolphinBodyWidth":11,"dolphinLeapChance":0.7,"whaleUnderInitialMin":4,"whaleUnderInitialMax":14,"dolphinUnderInitialMin":2,"dolphinUnderInitialMax":7,"whaleSurfaceMin":4,"whaleSurfaceMax":7.5,"whaleDiveUnderMin":10,"whaleDiveUnderMax":22,"dolphinSurfaceMin":4,"dolphinSurfaceMax":9,"dolphinNextLeapMin":0.6,"dolphinNextLeapMax":2.2,"dolphinRetryLeapMin":1,"dolphinRetryLeapMax":2.4,"dolphinPostLeapMin":2,"dolphinPostLeapMax":5,"dolphinUnderReturnMin":4,"dolphinUnderReturnMax":10,"dolphinLeapDuration":0.7,"whaleRisingDuration":1.1,"whaleDiveDuration":1.0,"whaleBlowChance":0.55,"whaleInitialBlowDelay":0.15,"whaleBlowIntervalMin":1.5,"whaleBlowIntervalMax":2.6,"whaleRippleIntervalMin":0.5,"whaleRippleIntervalMax":0.9,"wildlifeWanderMin":3,"wildlifeWanderMax":7,"enragedWanderMin":2,"enragedWanderMax":4,"initialWanderMin":2,"initialWanderMax":6,"initialRippleMin":0.4,"initialRippleMax":1.2,"whaleSurfaceVisibilityTarget":0.95,"whaleUnderVisibilityTarget":0.12,"dolphinSurfaceVisibilityTarget":1,"wanderAngleMin":-1.1,"wanderAngleMax":1.1,"whaleUnderSpeedFactor":0.85,"whaleNonUnderSpeedFactor":0.5,"whaleUnderVisibilityLerpRate":1.5,"whaleRisingVisibilityLerpRate":2.2,"whaleSurfacedVisibilityLerpRate":2.0,"whaleDivingVisibilityLerpRate":1.6,"dolphinUnderSpeedFactor":0.9,"dolphinNormalSpeedFactor":1.05,"dolphinLeapSpeedFactor":1.5,"dolphinUnderVisibilityLerpRate":1.8,"dolphinSurfaceVisibilityLerpRate":3.0,"fishSchools":{"schoolCount":9,"schoolSpawnMargin":700,"schoolSpawnClearance":360,"schoolSeparation":520,"fishCountMin":14,"fishCountMax":24,"schoolRadiusMin":42,"schoolRadiusMax":78,"fishBodyLengthMin":6,"fishBodyLengthMax":10,"fishBodyWidthMin":2.2,"fishBodyWidthMax":3.6,"fishSpeedMin":9,"fishSpeedMax":16,"turnRate":0.075,"wanderMin":12,"wanderMax":24,"wanderAngleMin":-0.42,"wanderAngleMax":0.42,"boundaryMargin":220,"memberDrift":5,"memberAngleJitter":0.38,"bodyAlpha":0.68,"spawnJitterMin":-1500,"spawnJitterMax":1500}},"enemySpawnMaxAttempts":40,"enemyInitialRingMin":1050,"enemyInitialRingMax":1800,"enemySpawnSeparation":180,"fishingVessels":{"count":3,"spawnMargin":520,"spawnClearance":340,"spawnPlayerExclusionRadius":700,"spawnSeparation":240,"maxActive":3,"schoolSearchDistance":2200,"schoolApproachOffset":105,"schoolPassPadding":90,"deployDuration":0.95,"retrieveDuration":0.85,"unloadDuration":2.2,"dockArrivalDistance":78,"fishHoldCapacity":120,"fishPerPassMin":16,"fishPerPassMax":28,"passThrottle":0.72,"approachThrottle":0.58,"dockThrottle":0.82,"unloadParticleInterval":0.14,"wakeScale":0.85,"netSprite":"assets/ships/fishing_net.png","netTrailLengthFactor":1.42,"netSpreadFactor":1.65,"netAlpha":0.92}},"treasure":{"mapDropChance":0.65,"digRadius":170,"shoreRadiusMin":0.8,"shoreRadiusMax":0.95,"rewardMin":220,"rewardMax":480,"burstParticleCount":30,"burstSpeedMin":40,"burstSpeedMax":170,"burstVerticalSpeedMin":120,"burstVerticalSpeedMax":260,"sparkleIntervalMin":0.3,"sparkleIntervalMax":0.65,"sparkleSpeedMin":4,"sparkleSpeedMax":16,"sparkleVerticalSpeedMin":20,"sparkleVerticalSpeedMax":46,"sparkleLifeMin":0.6,"sparkleLifeMax":1.0,"revealDurationSeconds":4.8},"combat":{"arrowRange":380,"arrowSpeed":300,"arrowDamage":1,"arrowAimSpreadRadians":0.09,"arrowLeadMaxSeconds":1.1,"arrowLeadFactor":0.5,"arrowCooldownMin":1.6,"arrowCooldownMax":2.8,"arrowTrailLength":5,"cannonballLifeSeconds":2.2,"cannonballRadius":4.5,"cannonballTrailLength":6,"cannonballIslandCollisionRadius":2,"cannonballWildlifeCollisionRadiusFactor":0.6,"villageAlertHutRadius":70,"sinkingDurationSeconds":2.0,"surrenderHealthFraction":0.25,"surrenderGoldFraction":0.6,"plunderGoldMultiplier":1.5,"dockRepairRange":170,"dockRepairFraction":0.35,"shipCollisionDamping":0.9,"islandCollisionSpeedFactor":0.35,"playerHitKnockbackSpeed":55,"wildlife":{"whaleEnragedSpeedMultiplier":2.1,"dolphinEnragedSpeedMultiplier":1.9,"whaleRamDamageMin":16,"whaleRamDamageMax":24,"dolphinRamDamageMin":7,"dolphinRamDamageMax":12,"ramCooldownSeconds":1.5,"ramHitRadiusFactor":0.55},"waterSplashParticleCount":8,"hitSplashParticleCount":10,"sinkingBubbleChance":0.3,"sinkingBubbleOffsetMin":-10,"sinkingBubbleOffsetMax":10,"sinkingBubbleRiseSpeed":-10,"arrowLifetimePaddingSeconds":0.15,"arrowIslandCollisionRadius":1,"cannonballOutOfBoundsMargin":0,"shipHitRadiusFactor":0.55,"ramming":{"enabled":true,"minImpactSpeed":18,"baseDamage":4,"speedDamage":28,"rammingShipDamageMultiplier":0.35,"broadsideDamageMultiplier":1.45,"bowSternDamageMultiplier":0.75,"broadsideThreshold":0.35,"bowSternThreshold":0.8,"cooldownSeconds":0.9}},"ships":{"player":{"hullLength":52,"hullWidth":19,"maxHealth":120,"maxSpeed":165,"turnRate":1.7,"cannonRange":520,"cannonDamage":13,"cannonCooldown":1.1},"warship":{"hullLength":58,"hullWidth":20,"maxHealth":90,"maxSpeed":150,"turnRate":1.5,"cannonRange":480,"cannonDamage":9,"cannonCooldown":1.5,"goldMin":70,"goldMax":130,"aggroRange":650},"merchant":{"hullLength":64,"hullWidth":24,"maxHealth":55,"maxSpeed":95,"turnRate":1.0,"cannonRange":0,"cannonDamage":0,"cannonCooldown":999,"goldMin":50,"goldMax":110,"aggroRange":1},"cannon":{"count":3,"spreadRadians":0.1,"muzzleSpeed":380,"alongHullFactor":0.28,"sideOffset":4,"muzzleSmokeCount":6},"movement":{"windBonusFactor":0.22,"accelerationWhenThrottled":60,"accelerationWhenIdle":30,"idleDragPer60Hz":0.985,"turnFactorBase":0.35,"turnFactorSpeedWeight":0.65,"wakeIntervalSeconds":0.07,"wakeMinSpeed":8},"ai":{"waypointArrivalDistance":120,"dockWaypointChance":0.5,"dockWaypointJitterMin":-60,"dockWaypointJitterMax":60,"randomWaypointMargin":400,"patrolSteerThrottle":0.55,"attackExitMultiplier":1.6,"attackOrbitRadiusFactor":0.7,"attackCloseSteerThrottle":0.4,"attackFarSteerThrottle":1.0,"attackBroadsideAngleTolerance":0.5,"fleeDistance":400,"fleeExitMultiplier":2.0,"steerInputGain":2.2,"hardTurnAngle":2.4,"hardTurnThrottle":0.3,"attackBroadsideAimMode":"always_align","navigation":{"enabled":true,"sampleCount":24,"clearancePadding":38,"edgeSampleStep":28,"nearestNeighborCount":6,"arrivalDistance":55,"replanCooldownSeconds":0.5,"validationIntervalSeconds":0.55,"relevanceCorridorPadding":260,"maxRelevantIslands":6,"ringOffset":40,"lookAheadPoints":4,"turnSlowStartRadians":0.8,"turnSlowMinFactor":0.55,"courseChangeCooldownSeconds":0.25,"stuckDetectionEnabled":true,"stuckDetectionIntervalSeconds":0.25,"stuckNoProgressSeconds":1.5,"stuckMinDisplacement":12,"stuckTriggerThrottle":0.35,"stuckNearIslandPadding":34,"stuckRecoveryDistance":170,"stuckRecoveryMinSpeed":18,"stuckRecoveryMaxSeconds":4.5,"stuckRecoveryCooldownSeconds":2.0,"stuckRecoveryTurnThrottle":0.35,"stuckRecoveryCruiseThrottle":0.85,"stuckRecoveryProbeDistance":220,"stuckRecoveryReleasePadding":75,"stuckRecoveryMaxAttempts":4,"dynamicTargetRefreshSeconds":0.35,"dynamicTargetRefreshDistance":45}},"defaults":{"hullLength":44,"hullWidth":18,"cannonRange":520,"cannonDamage":8,"cannonCooldown":1.3,"aggroRange":620},"visual":{"player":{"scale":2.3,"mastCount":1,"mastPositions":[0.03],"sailScale":1.0,"sprite":"assets/ships/player.png"},"warship":{"scale":2.3,"mastCount":3,"mastPositions":[-0.2,0.0,0.17],"sailScale":0.94,"sprite":"assets/ships/warship.png"},"merchant":{"scale":2.3,"mastCount":2,"mastPositions":[-0.19,0.16],"sailScale":0.92,"sprite":"assets/ships/merchant.png"},"common":{"shadowOffsetX":3.5,"shadowOffsetY":4.5,"outlineWidth":1.15,"deckInset":0.78,"plankSpacing":4.2,"mastRadius":1.55,"sailBillow":0.22,"sailStrokeWidth":0.65,"riggingWidth":0.65,"wakeLength":1.35,"wakeWidth":0.7,"topDownSailSpanFactor":0.92,"topDownSailLongFactor":0.25},"fishing":{"scale":1.85,"mastCount":1,"mastPositions":[0.0],"sailScale":0.9,"sprite":"assets/ships/fishing.png"}},"fishing":{"hullLength":56,"hullWidth":20,"maxHealth":58,"maxSpeed":82,"turnRate":1.05,"cannonRange":0,"cannonDamage":0,"cannonCooldown":999,"goldMin":45,"goldMax":85,"aggroRange":1}},"interaction":{"plunderRange":140,"actionPromptPlunderRange":140,"treasurePromptRadius":170,"toastDurationSeconds":3.1},"wind":{"directionChangeIntervalMin":20,"directionChangeIntervalMax":40,"directionTurnRateFactor":0.05},"particles":{"defaultDrag":0.98,"defaultGravityZ":280},"audio":{"enabledByDefault":true,"wildlifeEnabled":false,"cannonNoiseDuration":0.5,"cannonNoiseGain":0.5,"cannonFilterFrequency":900,"cannonToneFrequency":90,"cannonToneDuration":0.35,"hitNoiseDuration":0.25,"hitNoiseGain":0.35,"hitFilterFrequency":2200,"splashNoiseDuration":0.35,"splashNoiseGain":0.18,"splashFilterFrequency":500,"softSplashNoiseDuration":0.3,"softSplashNoiseGain":0.08,"softSplashFilterFrequency":700,"blowNoiseDuration":0.55,"blowNoiseGain":0.16,"blowFilterFrequency":2600,"sinkNoiseDuration":1.1,"sinkNoiseGain":0.3,"sinkFilterFrequency":300,"coinTone1Frequency":1400,"coinTone1Duration":0.09,"coinTone1Gain":0.12,"coinTone2Frequency":1800,"coinTone2Duration":0.12,"coinTone2Gain":0.1}};
 function mergeConfig(base, override){
   if(!override || typeof override !== 'object') return JSON.parse(JSON.stringify(base));
   const out = JSON.parse(JSON.stringify(base));
@@ -645,7 +644,7 @@ function nearestDock(x,y,maxDist){
 // ---------------------------------------------------------------------
 // ---------------------------------------------------------------------
 // Island-aware navigation — Milestone 1 (corrective revision)
-// Patrol routing only. This layer chooses safe intermediate world points;
+// Patrol routing remains the first integrated state; Milestones 2–3 add naturalness tuning and universal stuck recovery. This layer chooses safe intermediate world points;
 // existing Ship steering, movement physics, and islandCollision remain
 // authoritative.
 //
@@ -916,13 +915,235 @@ function clearShipNavigation(ship){
   ship.navSourceTarget=null;
   ship.navReplanCooldown=0;
   ship.navValidationTimer=0;
+  ship.navSteerIndex=0;
+  ship.navCourseChangeCooldown=0;
+  ship.navDynamicTarget=null;
+  ship.navDynamicRefreshTimer=0;
+}
+
+
+// ---------------------------------------------------------------------
+// Milestone 3 — Universal ship stuck-recovery safety net
+// ---------------------------------------------------------------------
+// This layer is deliberately independent of patrol/attack/flee/fishing AI.
+// It does not choose gameplay targets and does not teleport ships. It only
+// detects a ship making little progress near an island and temporarily
+// overrides steering so the vessel can clear the coastline before its normal
+// AI resumes.
+function nearestIslandForStuckRecovery(ship){
+  const cfg=CONFIG.ships.ai.navigation;
+  if(!cfg || cfg.stuckDetectionEnabled===false) return null;
+  const nearPadding=Number(cfg.stuckNearIslandPadding||0);
+  let best=null;
+  for(const isl of islands){
+    const dx=ship.x-isl.x, dy=ship.y-isl.y;
+    const d=Math.hypot(dx,dy);
+    const theta=Math.atan2(dy,dx);
+    const gap=d-radiusAt(isl,theta);
+    const threshold=ship.hitRadius+nearPadding;
+    if(gap<=threshold && (!best || gap<best.gap)) best={isl,theta,gap,d};
+  }
+  return best;
+}
+
+function stuckRecoveryProbeClear(ship,heading,distance){
+  const steps=4;
+  for(let i=1;i<=steps;i++){
+    const t=i/steps;
+    const px=ship.x+Math.cos(heading)*distance*t;
+    const py=ship.y+Math.sin(heading)*distance*t;
+    if(px<CONFIG.runtime.worldBoundary || px>WORLD.size-CONFIG.runtime.worldBoundary || py<CONFIG.runtime.worldBoundary || py>WORLD.size-CONFIG.runtime.worldBoundary) return false;
+    if(islandCollision(px,py,ship.hitRadius)) return false;
+  }
+  return true;
+}
+
+function chooseStuckRecoveryHeading(ship,attempt=0){
+  const info=nearestIslandForStuckRecovery(ship);
+  if(!info) return ship.heading;
+  const away=info.theta;
+  const candidates=[away,away+Math.PI/2,away-Math.PI/2,away+Math.PI*0.75,away-Math.PI*0.75,ship.heading+Math.PI];
+  const ordered=[];
+  const offset=Math.max(0,attempt)%candidates.length;
+  for(let i=0;i<candidates.length;i++) ordered.push(candidates[(i+offset)%candidates.length]);
+  let best=ordered[0],bestScore=Infinity;
+  for(const heading of ordered){
+    const probeDistance=Number(CONFIG.ships.ai.navigation.stuckRecoveryProbeDistance||220);
+    const clear=stuckRecoveryProbeClear(ship,heading,probeDistance);
+    const outward=Math.cos(angDiff(away,heading));
+    const turnCost=Math.abs(angDiff(ship.heading,heading))/Math.PI;
+    const probeX=ship.x+Math.cos(heading)*probeDistance;
+    const probeY=ship.y+Math.sin(heading)*probeDistance;
+    let nearestGap=Infinity;
+    for(const isl of islands){
+      const dx=probeX-isl.x,dy=probeY-isl.y,d=Math.hypot(dx,dy),theta=Math.atan2(dy,dx);
+      nearestGap=Math.min(nearestGap,d-radiusAt(isl,theta));
+    }
+    const score=(clear?0:100000)-outward*500-Math.min(nearestGap,250)*0.9+turnCost*45;
+    if(score<bestScore){bestScore=score;best=heading;}
+  }
+  return best;
+}
+
+function beginStuckRecovery(ship){
+  const cfg=CONFIG.ships.ai.navigation;
+  if(!cfg || cfg.stuckDetectionEnabled===false || ship.isPlayer || !['active','surrendering'].includes(ship.state)) return false;
+  const info=nearestIslandForStuckRecovery(ship);
+  if(!info) return false;
+  const maxAttempts=Math.max(1,Math.floor(Number(cfg.stuckRecoveryMaxAttempts||4)));
+  ship.stuckRecoveryAttempt=Math.min(maxAttempts-1,(ship.stuckRecoveryAttempt||0));
+  ship.stuckRecoveryActive=true;
+  ship.stuckRecoveryTimer=Number(cfg.stuckRecoveryMaxSeconds||4.5);
+  ship.stuckRecoveryStartX=ship.x; ship.stuckRecoveryStartY=ship.y;
+  ship.stuckRecoveryHeading=chooseStuckRecoveryHeading(ship,ship.stuckRecoveryAttempt||0);
+  ship.stuckRecoveryMonitorTimer=0;
+  ship.stuckTimer=0; ship.stuckRecentCollisionTimer=0;
+  if(ship.aiState==='patrol') clearShipNavigation(ship);
+  return true;
+}
+
+function finishStuckRecovery(ship){
+  const cfg=CONFIG.ships.ai.navigation;
+  ship.stuckRecoveryActive=false;
+  ship.stuckRecoveryTimer=0;
+  ship.stuckRecoveryCooldown=Number(cfg.stuckRecoveryCooldownSeconds||2);
+  ship.stuckRecoveryAttempt=0;
+  ship.stuckTimer=0;
+  ship.stuckRecentCollisionTimer=0;
+  ship.stuckLastSampleX=ship.x; ship.stuckLastSampleY=ship.y;
+  ship.stuckSampleTimer=Number(cfg.stuckDetectionIntervalSeconds||0.25);
+  ship.stuckRecoveryMonitorTimer=0;
+}
+
+function applyStuckRecoverySteering(ship,dt){
+  const cfg=CONFIG.ships.ai.navigation;
+  const diff=angDiff(ship.heading,ship.stuckRecoveryHeading);
+  ship.turnInput=clamp(diff*CONFIG.ships.ai.steerInputGain,-1,1);
+  let throttle=Math.abs(diff)>1.1 ? Number(cfg.stuckRecoveryTurnThrottle||0.35) : Number(cfg.stuckRecoveryCruiseThrottle||0.85);
+  if(Math.abs(diff)>2.4) throttle=Math.min(throttle,0.25);
+  ship.throttle=clamp(throttle,0,1);
+}
+
+function updateStuckRecoveryControl(ship,dt){
+  const cfg=CONFIG.ships.ai.navigation;
+  if(!cfg || cfg.stuckDetectionEnabled===false || ship.isPlayer || ship.state!=='active') return false;
+  ship.stuckRecoveryCooldown=Math.max(0,(ship.stuckRecoveryCooldown||0)-dt);
+  if(!ship.stuckRecoveryActive) return false;
+  ship.stuckRecoveryTimer-=dt;
+  ship.stuckRecoveryMonitorTimer=Math.max(0,(ship.stuckRecoveryMonitorTimer||0)-dt);
+  if(ship.stuckRecoveryMonitorTimer<=0){
+    ship.stuckRecoveryMonitorTimer=0.15;
+    const moved=dist(ship.x,ship.y,ship.stuckRecoveryStartX,ship.stuckRecoveryStartY);
+    const info=nearestIslandForStuckRecovery(ship);
+    const release=Number(cfg.stuckRecoveryDistance||170);
+    const releasePadding=Number(cfg.stuckRecoveryReleasePadding||75);
+    const minRecoverySpeed=Number(cfg.stuckRecoveryMinSpeed||0);
+    if(moved>=release && Math.abs(ship.speed)>=minRecoverySpeed && (!info || info.gap>ship.hitRadius+releasePadding)){
+      finishStuckRecovery(ship);
+      return false;
+    }
+  }
+  if(ship.stuckRecoveryTimer<=0){
+    const maxAttempts=Math.max(1,Math.floor(Number(cfg.stuckRecoveryMaxAttempts||4)));
+    const attempt=(ship.stuckRecoveryAttempt||0)+1;
+    if(attempt<maxAttempts){
+      ship.stuckRecoveryAttempt=attempt;
+      ship.stuckRecoveryHeading=chooseStuckRecoveryHeading(ship,attempt);
+      ship.stuckRecoveryTimer=Number(cfg.stuckRecoveryMaxSeconds||4.5);
+      ship.stuckRecoveryStartX=ship.x; ship.stuckRecoveryStartY=ship.y;
+    } else {
+      finishStuckRecovery(ship);
+      return false;
+    }
+  }
+  applyStuckRecoverySteering(ship,dt);
+  return true;
+}
+
+function observeStuckState(ship,dt,hadIslandCollision=false){
+  const cfg=CONFIG.ships.ai.navigation;
+  if(!cfg || cfg.stuckDetectionEnabled===false || ship.isPlayer || !['active','surrendering'].includes(ship.state)) return;
+  ship.stuckSampleTimer=(ship.stuckSampleTimer||0)-dt;
+  ship.stuckRecentCollisionTimer=Math.max(0,(ship.stuckRecentCollisionTimer||0)-dt);
+  if(hadIslandCollision) ship.stuckRecentCollisionTimer=Math.max(ship.stuckRecentCollisionTimer,Number(cfg.stuckNoProgressSeconds||1.5));
+  if(ship.stuckRecoveryActive || ship.stuckSampleTimer>0) return;
+  const interval=Number(cfg.stuckDetectionIntervalSeconds||0.25);
+  ship.stuckSampleTimer=interval;
+  const moved=dist(ship.x,ship.y,ship.stuckLastSampleX,ship.stuckLastSampleY);
+  ship.stuckLastSampleX=ship.x; ship.stuckLastSampleY=ship.y;
+  if(ship.stuckRecoveryCooldown>0){ ship.stuckTimer=0; return; }
+  const near=nearestIslandForStuckRecovery(ship);
+  const movingIntent=Math.abs(ship.throttle)>=Number(cfg.stuckTriggerThrottle||0.35);
+  const expected=Math.max(Number(cfg.stuckMinDisplacement||12),Math.abs(ship.speed)*interval*0.20);
+  const lowProgress=moved<expected;
+  if(near && movingIntent && (lowProgress || (ship.stuckRecentCollisionTimer||0)>0)){
+    ship.stuckTimer=(ship.stuckTimer||0)+interval;
+    if(ship.stuckTimer>=Number(cfg.stuckNoProgressSeconds||1.5)) beginStuckRecovery(ship);
+  } else {
+    ship.stuckTimer=Math.max(0,(ship.stuckTimer||0)-interval*0.6);
+  }
+}
+
+// Milestone 2 — Patrol naturalness tuning.
+// Select the furthest already-planned route point that is directly visible from
+// the ship. This lets a ship begin rounding a corner with a longer, smoother
+// course instead of making an abrupt turn at every graph node. The underlying
+// route remains the safety authority; this helper only chooses which existing
+// safe point to steer toward.
+function chooseNavigationLookaheadPoint(ship){
+  const cfg=CONFIG.ships.ai.navigation;
+  if(!ship.navRoute || ship.navIndex>=ship.navRoute.length) return null;
+  const maxAhead=Math.max(0,cfg.lookAheadPoints||0);
+  let bestIndex=ship.navIndex;
+  const start={x:ship.x,y:ship.y};
+  for(let step=1;step<=maxAhead && ship.navIndex+step<ship.navRoute.length;step++){
+    const idx=ship.navIndex+step;
+    const candidate=ship.navRoute[idx];
+    if(!segmentClearForShip(start,candidate,ship)) break;
+    bestIndex=idx;
+  }
+  return {index:bestIndex, point:ship.navRoute[bestIndex]};
+}
+
+function navigationTurnThrottleFactor(ship,target,throttleScale){
+  const cfg=CONFIG.ships.ai.navigation;
+  if(!cfg || cfg.turnSlowStartRadians===undefined) return throttleScale;
+  const desired=Math.atan2(target.y-ship.y,target.x-ship.x);
+  const error=Math.abs(angDiff(ship.heading,desired));
+  const start=Math.max(0,Math.min(Math.PI,cfg.turnSlowStartRadians));
+  const minFactor=clamp(cfg.turnSlowMinFactor===undefined?0.55:cfg.turnSlowMinFactor,0.3,1);
+  if(error<=start) return throttleScale;
+  const t=clamp((error-start)/Math.max(0.001,Math.PI-start),0,1);
+  const factor=1-(1-minFactor)*t;
+  return throttleScale*factor;
+}
+
+function steerTowardNavigatedPoint(ship,target,dt,throttleScale){
+  const adaptedThrottle=navigationTurnThrottleFactor(ship,target,throttleScale);
+  ship.steerToward(target.x,target.y,dt,adaptedThrottle);
+}
+
+function refreshNavigationLookahead(ship){
+  const cfg=CONFIG.ships.ai.navigation;
+  const chosen=chooseNavigationLookaheadPoint(ship);
+  if(!chosen) return;
+  const current=Math.max(ship.navIndex||0,ship.navSteerIndex||0);
+  if(chosen.index!==current){
+    if((ship.navCourseChangeCooldown||0)<=0 || chosen.index<current){
+      ship.navSteerIndex=chosen.index;
+      ship.navCourseChangeCooldown=cfg.courseChangeCooldownSeconds||0;
+    }
+  }else if((ship.navSteerIndex||0)<(ship.navIndex||0)){
+    ship.navSteerIndex=ship.navIndex;
+  }
 }
 
 function steerTowardNavigated(ship,target,dt,throttleScale){
   const cfg=CONFIG.ships.ai.navigation;
-  if(!cfg || cfg.enabled===false){ ship.steerToward(target.x,target.y,dt,throttleScale); return; }
+  if(!cfg || cfg.enabled===false){ ship.steerToward(target.x,target.y,dt,throttleScale); return false; }
   ship.navReplanCooldown=Math.max(0,(ship.navReplanCooldown||0)-dt);
   ship.navValidationTimer=Math.max(0,(ship.navValidationTimer||0)-dt);
+  ship.navCourseChangeCooldown=Math.max(0,(ship.navCourseChangeCooldown||0)-dt);
 
   let safeTarget=ship.navTarget;
   const targetChanged=!ship.navSourceTarget ||
@@ -934,7 +1155,9 @@ function steerTowardNavigated(ship,target,dt,throttleScale){
     ship.navTarget={x:safeTarget.x,y:safeTarget.y};
     ship.navRoute=null;
     ship.navIndex=0;
+    ship.navSteerIndex=0;
     ship.navValidationTimer=0;
+    ship.navCourseChangeCooldown=0;
   }
 
   if(!safeTarget) safeTarget=sanitizeNavigationTarget(ship,target);
@@ -942,10 +1165,12 @@ function steerTowardNavigated(ship,target,dt,throttleScale){
   if(!ship.navRoute || ship.navIndex>=ship.navRoute.length){
     ship.navRoute=planIslandAwareRoute(ship,{x:ship.x,y:ship.y},safeTarget);
     ship.navIndex=0;
+    ship.navSteerIndex=0;
     if(!ship.navRoute || !ship.navRoute.length){
       const emergency=chooseEmergencyNavigationTarget(ship,safeTarget);
       if(emergency){
-        ship.steerToward(emergency.x,emergency.y,dt,throttleScale);
+        steerTowardNavigatedPoint(ship,emergency,dt,Math.min(throttleScale,0.55));
+        return true;
       }else{
         // No safe route candidate exists right now. Turn away from the
         // nearest blocking coastline rather than driving directly into it.
@@ -956,22 +1181,24 @@ function steerTowardNavigated(ship,target,dt,throttleScale){
         }
         if(nearest){
           const away=Math.atan2(ship.y-nearest.y,ship.x-nearest.x);
-          ship.steerToward(ship.x+Math.cos(away)*120,ship.y+Math.sin(away)*120,dt,Math.min(throttleScale,0.35));
+          steerTowardNavigatedPoint(ship,{x:ship.x+Math.cos(away)*120,y:ship.y+Math.sin(away)*120},dt,Math.min(throttleScale,0.35));
         }else{
-          ship.steerToward(safeTarget.x,safeTarget.y,dt,throttleScale);
+          steerTowardNavigatedPoint(ship,safeTarget,dt,throttleScale);
         }
       }
-      return;
+      return true;
     }
     ship.navValidationTimer=cfg.validationIntervalSeconds;
+    refreshNavigationLookahead(ship);
   }
 
   let next=ship.navRoute[ship.navIndex];
   if(dist(ship.x,ship.y,next.x,next.y)<=cfg.arrivalDistance){
     ship.navIndex++;
+    ship.navSteerIndex=ship.navIndex;
     if(ship.navIndex>=ship.navRoute.length){
-      ship.steerToward(safeTarget.x,safeTarget.y,dt,throttleScale);
-      return;
+      steerTowardNavigatedPoint(ship,safeTarget,dt,throttleScale);
+      return false;
     }
     next=ship.navRoute[ship.navIndex];
   }
@@ -981,15 +1208,52 @@ function steerTowardNavigated(ship,target,dt,throttleScale){
     if(!segmentClearForShip({x:ship.x,y:ship.y},next,ship)){
       ship.navRoute=null;
       ship.navIndex=0;
+      ship.navSteerIndex=0;
       if(ship.navReplanCooldown<=0) ship.navReplanCooldown=cfg.replanCooldownSeconds;
       const emergency=chooseEmergencyNavigationTarget(ship,safeTarget);
-      if(emergency) ship.steerToward(emergency.x,emergency.y,dt,Math.min(throttleScale,0.6));
-      else ship.steerToward(next.x,next.y,dt,Math.min(throttleScale,0.3));
-      return;
+      if(emergency) steerTowardNavigatedPoint(ship,emergency,dt,Math.min(throttleScale,0.55));
+      else steerTowardNavigatedPoint(ship,next,dt,Math.min(throttleScale,0.25));
+      return true;
     }
+    // Lookahead visibility is intentionally refreshed on the same throttled
+    // cadence as route validation, not every render frame. This keeps patrol
+    // steering smooth without reintroducing the Milestone 1 performance issue.
+    refreshNavigationLookahead(ship);
+  }
+  const steerIndex=Math.max(ship.navIndex,Math.min(ship.navSteerIndex,ship.navRoute.length-1));
+  next=ship.navRoute[steerIndex];
+  if(dist(ship.x,ship.y,next.x,next.y)<=cfg.arrivalDistance && steerIndex>ship.navIndex){
+    ship.navIndex=steerIndex+1;
+    ship.navSteerIndex=ship.navIndex;
+    if(ship.navIndex>=ship.navRoute.length){
+      steerTowardNavigatedPoint(ship,safeTarget,dt,throttleScale);
+      return false;
+    }
+    next=ship.navRoute[ship.navIndex];
   }
 
-  ship.steerToward(next.x,next.y,dt,throttleScale);
+  steerTowardNavigatedPoint(ship,next,dt,throttleScale);
+  return ship.navRoute.length>1;
+}
+
+// Milestone 4 — Dynamic-target navigation bridge.
+// Attack orbit targets and flee destinations move as the player moves. Replanning
+// against a new target every frame would recreate the performance problem fixed
+// in Milestones 1–2, so dynamic targets are sampled on a small distance/time
+// cadence while the existing island-aware route remains active between refreshes.
+function steerTowardNavigatedDynamic(ship,target,dt,throttleScale){
+  const cfg=CONFIG.ships.ai.navigation;
+  if(!cfg || cfg.enabled===false){ ship.steerToward(target.x,target.y,dt,throttleScale); return false; }
+  const refreshSeconds=Number(cfg.dynamicTargetRefreshSeconds||0.35);
+  const refreshDistance=Number(cfg.dynamicTargetRefreshDistance||45);
+  ship.navDynamicRefreshTimer=Math.max(0,(ship.navDynamicRefreshTimer||0)-dt);
+  const previous=ship.navDynamicTarget;
+  const changed=!previous || dist(previous.x,previous.y,target.x,target.y)>refreshDistance;
+  if(!previous || changed || ship.navDynamicRefreshTimer<=0){
+    ship.navDynamicTarget={x:target.x,y:target.y};
+    ship.navDynamicRefreshTimer=refreshSeconds;
+  }
+  return steerTowardNavigated(ship,ship.navDynamicTarget,dt,throttleScale);
 }
 
 function findClearSpawn(cx,cy,minDistFromIslands){
@@ -2539,15 +2803,18 @@ function updateFishingVesselAI(ship,dt,world){
   const dToPlayer=player ? dist(ship.x,ship.y,player.x,player.y) : Infinity;
 
   // A damaged fishing vessel uses the same non-combat flee response as a merchant.
+  // The flee destination is now routed through the shared dynamic navigator so
+  // an island between the vessel and its escape direction does not trap it.
   if(ship.aiState==='flee'){
     const away=Math.atan2(ship.y-player.y,ship.x-player.x);
     const tx=ship.x+Math.cos(away)*CONFIG.ships.ai.fleeDistance;
     const ty=ship.y+Math.sin(away)*CONFIG.ships.ai.fleeDistance;
-    ship.steerToward(tx,ty,dt,1.0);
+    steerTowardNavigatedDynamic(ship,{x:tx,y:ty},dt,1.0);
     if(dToPlayer > Math.max(cfg.schoolSearchDistance*0.6, CONFIG.ships.ai.fleeDistance*1.2)) {
       ship.aiState='fishing';
       ship.fishingState='searching';
       ship.waypoint=null;
+      clearShipNavigation(ship);
     }
     return;
   }
@@ -2563,16 +2830,21 @@ function updateFishingVesselAI(ship,dt,world){
     if(school) {
       ship.passDirection=ship.passDirection || 1;
       ship.fishingState='approachSchool';
+      ship.waypoint=null;
+      clearShipNavigation(ship);
     } else {
       ship.waypoint = ship.waypoint || pickWaypoint(ship);
-      ship.steerToward(ship.waypoint.x,ship.waypoint.y,dt,0.45);
-      if(dist(ship.x,ship.y,ship.waypoint.x,ship.waypoint.y)<CONFIG.ships.ai.waypointArrivalDistance) ship.waypoint=null;
+      steerTowardNavigated(ship,ship.waypoint,dt,0.45);
+      if(dist(ship.x,ship.y,ship.waypoint.x,ship.waypoint.y)<CONFIG.ships.ai.waypointArrivalDistance) {
+        ship.waypoint=null;
+        clearShipNavigation(ship);
+      }
       return;
     }
   }
 
   if(ship.fishingState==='approachSchool'){
-    if(!ship.targetSchool){ ship.fishingState='searching'; return; }
+    if(!ship.targetSchool){ ship.fishingState='searching'; clearShipNavigation(ship); return; }
     const sh=ship.targetSchool;
     const passAng=sh.heading;
     ship.fishingPassHeading=passAng;
@@ -2580,25 +2852,26 @@ function updateFishingVesselAI(ship,dt,world){
     const distOffset=sh.radius+cfg.schoolApproachOffset;
     const tx=sh.x-Math.cos(passAng)*distOffset*dir;
     const ty=sh.y-Math.sin(passAng)*distOffset*dir;
-    ship.steerToward(tx,ty,dt,cfg.approachThrottle);
+    steerTowardNavigatedDynamic(ship,{x:tx,y:ty},dt,cfg.approachThrottle);
     if(dist(ship.x,ship.y,tx,ty)<24){
       ship.fishingState='deployingNets';
       ship.fishingTimer=cfg.deployDuration;
       ship.fishingPassHeading=passAng;
+      clearShipNavigation(ship);
     }
     return;
   }
 
   if(ship.fishingState==='deployingNets'){
     const sh=ship.targetSchool;
-    if(!sh){ ship.fishingState='searching'; return; }
+    if(!sh){ ship.fishingState='searching'; clearShipNavigation(ship); return; }
     ship.fishingTimer=Math.max(0,ship.fishingTimer-dt);
     const dir=ship.passDirection||1;
     const passAng=ship.fishingPassHeading ?? sh.heading;
     const endDist=sh.radius+cfg.schoolPassPadding;
     const tx=sh.x+Math.cos(passAng)*endDist*dir;
     const ty=sh.y+Math.sin(passAng)*endDist*dir;
-    ship.steerToward(tx,ty,dt,cfg.passThrottle*0.65);
+    steerTowardNavigatedDynamic(ship,{x:tx,y:ty},dt,cfg.passThrottle*0.65);
     if(ship.fishingTimer<=0){
       ship.fishingState='fishingPass';
       ship.passCompleted=false;
@@ -2608,13 +2881,13 @@ function updateFishingVesselAI(ship,dt,world){
 
   if(ship.fishingState==='fishingPass'){
     const sh=ship.targetSchool;
-    if(!sh){ ship.fishingState='searching'; return; }
+    if(!sh){ ship.fishingState='searching'; clearShipNavigation(ship); return; }
     const dir=ship.passDirection||1;
     const passAng=ship.fishingPassHeading ?? sh.heading;
     const endDist=sh.radius+cfg.schoolPassPadding;
     const tx=sh.x+Math.cos(passAng)*endDist*dir;
     const ty=sh.y+Math.sin(passAng)*endDist*dir;
-    ship.steerToward(tx,ty,dt,cfg.passThrottle);
+    steerTowardNavigatedDynamic(ship,{x:tx,y:ty},dt,cfg.passThrottle);
     if(!ship.passCompleted && dist(ship.x,ship.y,tx,ty)<28){
       const caught=Math.floor(randRange(rng,cfg.fishPerPassMin,cfg.fishPerPassMax+1));
       ship.fishCargo=Math.min(ship.fishHoldCapacity,ship.fishCargo+caught);
@@ -2622,6 +2895,7 @@ function updateFishingVesselAI(ship,dt,world){
       ship.passCompleted=true;
       ship.fishingState='retrievingNets';
       ship.fishingTimer=cfg.retrieveDuration;
+      clearShipNavigation(ship);
     }
     return;
   }
@@ -2634,9 +2908,11 @@ function updateFishingVesselAI(ship,dt,world){
       if(ship.fishCargo>=ship.fishHoldCapacity){
         ship.targetDock=nearestDock(ship.x,ship.y,Infinity) || (docks.length ? choice(rng,docks) : null);
         ship.fishingState='approachDock';
+        clearShipNavigation(ship);
       } else {
         ship.passDirection=(ship.passDirection||1)*-1;
         ship.fishingState='approachSchool';
+        clearShipNavigation(ship);
       }
     }
     return;
@@ -2644,14 +2920,15 @@ function updateFishingVesselAI(ship,dt,world){
 
   if(ship.fishingState==='approachDock'){
     if(!ship.targetDock){ ship.targetDock=nearestDock(ship.x,ship.y,Infinity); }
-    if(!ship.targetDock){ ship.fishingState='searching'; return; }
+    if(!ship.targetDock){ ship.fishingState='searching'; clearShipNavigation(ship); return; }
     const d=ship.targetDock;
-    ship.steerToward(d.cx,d.cy,dt,cfg.dockThrottle);
+    steerTowardNavigated(ship,{x:d.cx,y:d.cy},dt,cfg.dockThrottle);
     if(dist(ship.x,ship.y,d.cx,d.cy)<cfg.dockArrivalDistance){
       ship.x=d.cx; ship.y=d.cy; ship.heading=d.angle; ship.speed=0; ship.throttle=0; ship.turnInput=0;
       ship.fishingState='unloading';
       ship.fishingTimer=cfg.unloadDuration;
       ship.unloadEmitTimer=0;
+      clearShipNavigation(ship);
     }
     return;
   }
@@ -2672,6 +2949,7 @@ function updateFishingVesselAI(ship,dt,world){
       ship.targetSchool=null;
       ship.passCompleted=false;
       ship.fishingState='searching';
+      clearShipNavigation(ship);
     }
   }
 }
@@ -2708,13 +2986,31 @@ class Ship{
     this.trail = [];
     this.aiState = 'patrol';
     this.waypoint = null;
-    // Milestone 1 navigation state: patrol-only route planning around islands.
+    // Island-aware navigation state; route planning is currently integrated for patrols.
     this.navRoute = null;
     this.navIndex = 0;
     this.navTarget = null;
     this.navSourceTarget = null;
     this.navReplanCooldown = 0;
     this.navValidationTimer = 0;
+    // Milestone 4 dynamic-target navigation state for moving attack/flee goals.
+    this.navDynamicTarget = null;
+    this.navDynamicRefreshTimer = 0;
+    // Milestone 3 generic stuck-recovery state. This safety net applies to all
+    // AI ship states without changing their existing targets or AI state.
+    this.stuckSampleTimer = 0;
+    this.stuckLastSampleX = this.x;
+    this.stuckLastSampleY = this.y;
+    this.stuckTimer = 0;
+    this.stuckRecentCollisionTimer = 0;
+    this.stuckRecoveryCooldown = 0;
+    this.stuckRecoveryActive = false;
+    this.stuckRecoveryTimer = 0;
+    this.stuckRecoveryStartX = this.x;
+    this.stuckRecoveryStartY = this.y;
+    this.stuckRecoveryHeading = this.heading;
+    this.stuckRecoveryAttempt = 0;
+    this.stuckRecoveryMonitorTimer = 0;
     this.aggroRange = opts.aggroRange ?? CONFIG.ships.defaults.aggroRange;
     this.hitFlash = 0;
     this.repairCooldown = 0;
@@ -2809,7 +3105,8 @@ class Ship{
     this.ramCooldown = Math.max(0, this.ramCooldown-dt);
     this.hitFlash = Math.max(0, this.hitFlash-dt);
 
-    if(!this.isPlayer) this.runAI(dt, world);
+    const inStuckRecovery = !this.isPlayer && updateStuckRecoveryControl(this,dt);
+    if(!this.isPlayer && !inStuckRecovery) this.runAI(dt, world);
 
     // physics
     const wb = windBonus(this.heading);
@@ -2823,10 +3120,12 @@ class Ship{
 
     let nx = this.x + this.velX()*dt;
     let ny = this.y + this.velY()*dt;
+    let hadIslandCollision=false;
 
     // island collision
     const ic = islandCollision(nx,ny, this.hitRadius);
     if(ic){
+      hadIslandCollision=true;
       nx += ic.nx*ic.overlap; ny += ic.ny*ic.overlap;
       this.speed *= CONFIG.combat.islandCollisionSpeedFactor;
       // A routed ship has physically touched land. Throw away the route so
@@ -2841,6 +3140,10 @@ class Ship{
     nx = clamp(nx, CONFIG.runtime.worldBoundary, WORLD.size-CONFIG.runtime.worldBoundary);
     ny = clamp(ny, CONFIG.runtime.worldBoundary, WORLD.size-CONFIG.runtime.worldBoundary);
     this.x = nx; this.y = ny;
+
+    // Observe actual displacement after collision response for the universal
+    // stuck-recovery safety net.
+    if(!this.isPlayer) observeStuckState(this,dt,hadIslandCollision);
 
     // wake trail
     this.wakeTimer -= dt;
@@ -2891,18 +3194,23 @@ class Ship{
     } else if(this.aiState==='attack'){
       if(!player.alive || player.state==='sinking' || dToPlayer > this.aggroRange*CONFIG.ships.ai.attackExitMultiplier){
         this.aiState='patrol'; this.waypoint=null;
+        clearShipNavigation(this);
       } else {
-        // Keep the ship moving around the player, but actively steer the hull
-        // into a broadside firing orientation. The previous implementation
-        // only fired when an orbiting heading happened to fall inside the
-        // broadside tolerance, which could leave a warship circling forever.
+        // Preserve the existing combat-owned orbit point and broadside rules.
+        // Navigation only determines how the warship reaches that orbit point
+        // when an island blocks the direct route. Dynamic refresh avoids
+        // replanning against a moving player target every frame.
         const desiredR = this.cannonRange*CONFIG.ships.ai.attackOrbitRadiusFactor;
         const toP = Math.atan2(player.y-this.y, player.x-this.x);
         const orbit = toP + Math.PI/2;
         const tx = player.x + Math.cos(orbit)*desiredR;
         const ty = player.y + Math.sin(orbit)*desiredR;
+        const movementThrottle = dToPlayer <= this.cannonRange
+          ? CONFIG.ships.ai.attackCloseSteerThrottle
+          : CONFIG.ships.ai.attackFarSteerThrottle;
+        const usingIslandDetour = steerTowardNavigatedDynamic(this,{x:tx,y:ty},dt,movementThrottle);
 
-        if(dToPlayer <= this.cannonRange){
+        if(dToPlayer <= this.cannonRange && !usingIslandDetour){
           const broadsideA = toP + Math.PI/2;
           const broadsideB = toP - Math.PI/2;
           const desiredHeading = Math.abs(angDiff(this.heading,broadsideA)) <= Math.abs(angDiff(this.heading,broadsideB))
@@ -2915,15 +3223,17 @@ class Ship{
             this.fireBroadside(player.x,player.y);
           }
         } else {
-          this.steerToward(tx,ty,dt,CONFIG.ships.ai.attackFarSteerThrottle);
+          // The navigator already applied the safe route steering. This branch
+          // intentionally does not override it while an island detour is active.
         }
       }
     } else if(this.aiState==='flee'){
       const away = Math.atan2(this.y-player.y, this.x-player.x);
       const tx = this.x+Math.cos(away)*CONFIG.ships.ai.fleeDistance, ty=this.y+Math.sin(away)*CONFIG.ships.ai.fleeDistance;
-      this.steerToward(tx,ty,dt,1.0);
+      steerTowardNavigatedDynamic(this,{x:tx,y:ty},dt,1.0);
       if(dToPlayer > this.aggroRange*CONFIG.ships.ai.fleeExitMultiplier){
         this.aiState='patrol'; this.waypoint=null;
+        clearShipNavigation(this);
       }
     }
   }

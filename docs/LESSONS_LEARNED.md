@@ -118,3 +118,103 @@ A world-wide random spawn can be technically valid yet still make a newly create
 1. A Canvas object can be mathematically rotated in a top-down plane yet still read as three-quarter if its decorative geometry implies height. Moving vessels therefore use deck-level mast fittings and planar sail silhouettes.
 2. AI firing should not depend on a transient geometric coincidence. When a weapon is broadside-mounted, the combat controller should explicitly align the vessel with a valid broadside firing heading.
 3. Balance configuration should never be reused as an unrelated visual loop bound; cannon smoke now uses its own configuration key.
+
+## 13. Island collision handling is not the same thing as navigation
+
+The original ship AI had waypoint selection plus direct steering and a shared `islandCollision()` push-out. That combination prevents deep penetration but does not tell a ship how to get around an obstacle. When adding navigation, keep these concepts separate:
+
+```text
+AI chooses destination
+→ navigation chooses a safe route
+→ Ship steering follows it
+→ islandCollision() remains the final physical correction
+```
+
+Do not mistake collision push-out for obstacle avoidance. A route planner is needed for deliberate path selection.
+
+## 14. Navigation must be direct-route-first and only as expensive as necessary
+
+The first navigation implementation caused a real gameplay performance regression because expensive geometry/visibility work was being repeated too often. The corrected architecture uses:
+
+- a cheap direct-route test first;
+- relevant-island filtering for blocked paths;
+- throttled route validation;
+- throttled dynamic-target refresh;
+- bounded lookahead rather than per-frame graph rebuilding.
+
+For a game running in a browser canvas, a navigation feature that is mathematically correct but evaluates expensive geometry every frame is still a regression. Performance tests belong in the navigation suite.
+
+## 15. Always include a generic stuck-recovery safety net for physical AI
+
+Even a correct route planner can encounter unusual states caused by turning radius, collisions, dynamic targets, or interactions between AI states. The project therefore added a generic stuck detector/recovery layer that watches actual physical displacement near islands.
+
+The recovery system:
+
+- requires movement intent;
+- ignores deliberate zero-throttle stops;
+- uses repeated island collisions as supporting evidence;
+- turns and drives away using normal ship physics;
+- requires measured displacement and clearance before release;
+- can retry with another escape heading;
+- never teleports the vessel;
+- preserves the AI state and gameplay target.
+
+This should be treated as a required fail-safe, not as a substitute for normal pathfinding.
+
+## 16. Dynamic AI states must be integrated one at a time
+
+Patrol, combat attack, merchant flee, and fishing behavior all have different destination semantics. The navigation layer should not replace those state machines; it should translate their current target into a safe route.
+
+A reliable milestone pattern is:
+
+```text
+shared route foundation
+→ patrol tuning
+→ generic recovery
+→ combat integration
+→ fishing integration
+→ stress testing
+```
+
+This isolates regressions and makes it possible to determine whether a bug is in routing, steering, a particular AI state, or recovery.
+
+## 17. Build a regression harness before the navigation system becomes complicated
+
+Manual navigation testing is difficult because edge cases depend on island geometry, ship heading, turn radius, dynamic destinations, and timing. A dependency-free Node test harness tied to the live navigation code makes this manageable.
+
+Useful categories include:
+
+- direct open-water routes;
+- single/multiple/irregular islands;
+- narrow passages;
+- targets inside islands;
+- route simplification safety;
+- steering simulations;
+- dynamic target refresh;
+- attack/flee/fishing integration;
+- repeated island-collision recovery;
+- deliberate stops that must not trigger recovery;
+- ramming and sinking during routing;
+- long mixed-fleet stress;
+- performance checks.
+
+The visual Navigation Lab complements the automated suite because safe geometry does not automatically imply natural-looking steering.
+
+## 18. Test results must distinguish completed behavior from deliberate gaps
+
+Early navigation test reports intentionally used `KNOWN_GAP` for later milestones. That was preferable to marking a missing feature as a failure or pretending it was complete. Once each integration milestone was finished, the corresponding gap was converted to a real passing test.
+
+A future LLM should preserve that discipline: a test should report `PASS`, `FAIL`, or an explicitly defined gap. Never silently omit an unimplemented feature from the regression suite.
+
+## 19. Documentation drift is itself a regression
+
+The project accumulated stale statements when large features were added incrementally — for example, an old continuity document still claimed that no automated testing existed, and an old general mechanics section still described ship-to-ship collision as having no damage even after ramming was added.
+
+When a feature changes architecture or a previously true invariant, update the master continuity, the relevant mechanic specification, design/architecture summaries, and the testing documentation in the same session. A documentation status checklist helps catch this.
+
+## 20. Whole-project milestone archives should be treated as snapshots, not patch files
+
+The user prefers a simple workflow: download a complete milestone archive, extract it, replace the normal project contents, keep `.git` untouched, test, then commit. This is safer for this project than asking the user to manually copy individual source files and easier for future LLM sessions to understand.
+
+Do not introduce advanced Git merging unless a real conflict requires it. Use Git history as the rollback mechanism.
+

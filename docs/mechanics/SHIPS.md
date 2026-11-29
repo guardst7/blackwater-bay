@@ -548,7 +548,34 @@ Conditions and payout are documented fully in `PLUNDERING.md`.
 
 A waypoint is replaced when the current one is within 120 units.
 
-Milestone 1 adds an island-aware route-planning layer beneath this existing destination selection. When a patrol destination is unobstructed, the ship still steers directly to it. When an island blocks the direct segment, the navigation layer supplies safe intermediate points around the islands and the existing `steerToward()` function follows them. Attack, flee, and fishing navigation are intentionally outside Milestone 1.
+Milestone 1 adds an island-aware route-planning layer beneath this existing destination selection. When a patrol destination is unobstructed, the ship still steers directly to it. When an island blocks the direct segment, the navigation layer supplies safe intermediate points around the islands and the existing `steerToward()` function follows them.
+
+Milestone 2 adds bounded visible-point lookahead and turn-aware throttle easing to patrol route following. These are navigation-steering aids only: they do not replace `steerToward()` or alter ship physics constants. Milestone 4 also routes warship attack orbit targets and merchant flee destinations through a throttled dynamic-target navigation bridge. The patrol ring offset is 40 world units in the current tuning so the ship has additional clearance while following a turning arc.
+
+## 20. Combat-state navigation integration
+
+### Warship attack
+
+When a warship is in `attack`, the combat AI still computes the desired orbit point around the player. Milestone 4 passes that moving orbit point through `steerTowardNavigatedDynamic()`.
+
+- If the orbit point is directly reachable, the existing broadside-alignment steering continues as before.
+- If an island blocks the orbit point, the navigator supplies an island-safe route and the route steering temporarily controls movement.
+- Broadside firing rules, cannon cooldown, attack distances, and orbit radius remain unchanged.
+
+### Merchant flee
+
+When a merchant is in `flee`, it still computes a point in the player-relative away direction. Milestone 4 passes that destination through `steerTowardNavigatedDynamic()` so an intervening island can be routed around. The existing flee state and exit condition are unchanged.
+
+### Dynamic target refresh
+
+Moving attack/flee targets are sampled using:
+
+```text
+dynamicTargetRefreshSeconds = 0.35
+dynamicTargetRefreshDistance = 45
+```
+
+This avoids rebuilding routes every frame while keeping the route responsive to meaningful target movement.
 
 ## 20. Enemy spawn safety
 
@@ -611,3 +638,8 @@ Fishing-vessel net deployment and retrieval is a rendering-only extension of the
 ### Fishing vessels
 
 Fishing vessels share the `Ship` runtime and the merchant-like non-combat posture. Their visual net is a separate top-down asset anchored at the stern; it must never affect movement, collision, heading, or fish collection calculations.
+
+
+## Universal stuck recovery (Milestone 3)
+
+All non-player ships share a generic stuck-recovery safety layer. It monitors low displacement while the ship has active movement intent near an island and can use repeated island collisions as evidence of a trapped condition. Recovery temporarily overrides AI steering, selects a geometry-derived escape heading, and uses the existing movement physics to clear the coastline. It requires measured physical displacement before release and can try alternate headings after a timeout. There is no teleportation. The safety net does not rewrite AI state, gameplay targets, fishing cargo, dock behavior, or ship statistics. Patrol route state may be discarded so patrol can safely replan.

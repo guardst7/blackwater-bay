@@ -31,7 +31,7 @@ When the prose documentation and the live implementation disagree, **the live im
 | `WILDLIFE.md` | Whale/dolphin spawning, ambient state machines, fish schools, rage trigger, ramming damage, reset semantics |
 | `VILLAGERS.md` | Village generation, hut/tent/campfire state, village alerting, archer projectiles, damage, stand-down rules |
 | `MONEY.md` | Gold ledger, sources, payout formulas, floating-gold/UI behavior, what gold does not do |
-| `NAVIGATION.md` | Island-aware navigation architecture, patrol routing, route planning, smoothing, recovery, and milestone status |
+| `NAVIGATION.md` | Island-aware navigation architecture, patrol routing, route planning, patrol naturalness tuning, recovery, and milestone status |
 | `NAVIGATION_MILESTONES.md` | Navigation implementation milestones and checked completion criteria |
 
 ## Core cross-system invariants
@@ -127,3 +127,21 @@ The project includes a dependency-free regression harness under `tests/`:
 - `navigation_test_suite.js` — runs deterministic geometry, steering, fuzz, performance, and later-milestone integration checks against the live HTML navigation code.
 - `navigation_lab.html` — browser-based visual diagnostic for common navigation cases.
 - `NAVIGATION_TESTING.md` — commands, expected statuses, and test-authoring rules.
+
+
+## Development workflow
+
+Use `GIT_WORKFLOW.md` for the simple milestone replacement workflow: download the milestone archive, extract it, copy/replace project contents while keeping `.git` untouched, run automated tests, manually test the game, and commit the tested milestone.
+
+## Project continuity and workflow documents
+
+| File | Purpose |
+|---|---|
+| `../CONTINUITY.md` | Current master state and preservation summary for new LLM sessions |
+| `../CONTINUITY_*.md` | Chronological session-specific continuity records |
+| `../LESSONS_LEARNED.md` | Durable engineering lessons and pitfalls discovered during development |
+| `../GIT_WORKFLOW.md` | Simple Git + whole-project archive update workflow |
+| `../DOCUMENTATION_STATUS.md` | Current documentation review/checklist |
+| `../../tests/NAVIGATION_TESTING.md` | Navigation regression test commands and test-authoring rules |
+| `../../tests/NAVIGATION_M6_STRESS_REPORT.md` | Final navigation stress/regression results |
+

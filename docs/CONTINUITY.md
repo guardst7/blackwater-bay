@@ -1,131 +1,246 @@
-# Blackwater Bay — Continuity Document
+# Blackwater Bay — Master Continuity Document
 
-**Read this first, before opening the code.** This is the "where we left off" file. It assumes you (the next LLM session) may have **zero memory** of the conversation that produced this game — no chat history, nothing cached in the container filesystem. Treat everything below as the ground truth of project state.
+**Read this first in a new LLM session.** This document describes the current project state at the end of the September 20, 2026 navigation work. The live project files remain authoritative; this document is a continuity aid, not a substitute for reading the current `Blackwater_Bay.html`.
 
----
+## 0. Current source-of-truth order
 
-## 0. If you're starting a brand-new session
+For mechanics and implementation, use this order:
 
-The agent container's filesystem is **ephemeral** — it does not persist between separate conversations/sessions. That means:
+1. `Blackwater_Bay.html` — authoritative runtime implementation.
+2. `config/gameplay.json` — authoritative runtime tuning values when successfully loaded.
+3. `docs/ARCHITECTURE.md` — implementation architecture and dependency notes.
+4. `docs/DESIGN.md` — design intent and player-facing behavior.
+5. `docs/mechanics/*.md` — detailed mechanics/rebuild specifications.
+6. `docs/CONTINUITY_*.md` — chronological session history.
+7. `docs/LESSONS_LEARNED.md` — pitfalls and durable engineering lessons.
 
-- `/home/claude/pirate_game.html` (the working/scratch copy used during development) **will not exist** in a new session.
-- The only thing that reliably persists is whatever was placed in `/mnt/user-data/outputs/` **and that the user still has** (either still visible in their claude.ai file history for this account, or re-uploaded by them into a new conversation).
+When prose and live code disagree, the live implementation wins unless a deliberate feature change is being made. Record important discrepancies rather than silently normalizing them.
 
-**Your first step in a new session should be:**
-1. Ask the user to re-attach/upload the current `pirate_game.html` (and these four markdown docs, if they don't already have them) if they aren't already present in `/mnt/user-data/uploads/` or referenced in the conversation.
-2. Once you have the file, `view` it in full (or in sections) before making any assumption about its contents — **do not trust this document's code excerpts as a substitute for reading the actual current file.** This document describes state as of the session that wrote it; the user may have made changes since, or asked another LLM session to make changes not yet reflected here.
-3. After reading the live file, if you make further changes, **update this document (and the other three) before ending your session**, per the workflow in §5.
+## 1. Current project state
 
----
+The project is a browser-based, top-down 2D sailing/combat game for desktop browsers. The user is developing on Linux Mint and keeps a local Git repository.
 
-## 1. Current feature state (as of the end of the session that wrote this document)
+The current project contains:
 
-All of the following are implemented and syntax-checked (see §4 for what "syntax-checked" does and doesn't mean):
+- top-down player sailing with momentum, wind influence, turning, island collision, and ship collision;
+- player, merchant, warship, and fishing-vessel ship types using shared ship movement/collision infrastructure where appropriate;
+- broadside cannon combat, surrender, plunder, sinking, ship-to-ship ramming damage, and ship sinking animations;
+- procedural irregular islands, existing docks, villages, treasure hunts, gold, whales, dolphins, and fish schools;
+- fishing-vessel AI with fish-school targeting, net deployment/pass/retrieval, fish cargo, existing-dock unloading, and navigation;
+- island-aware navigation with patrol routing, patrol steering naturalness tuning, universal stuck recovery, warship attack routing, merchant flee routing, and fishing-vessel routing;
+- a dependency-free automated navigation test harness and a browser-based Navigation Lab;
+- synthesized audio, with wildlife-generated ambient sounds currently disabled.
 
-- ✅ Top-down sailing with momentum-based physics, wind bonus/penalty, soft island/ship collision.
-- ✅ Broadside cannon combat (player + AI), 3-ball spread, port/starboard auto-select toward the mouse (player) or target (AI).
-- ✅ Two AI ship archetypes: unarmed fleeing merchants, armed pursuing warships. Enemy cap 9, timed respawns.
-- ✅ Surrender mechanic (≤25% HP) with two distinct outcomes: plunder (`E` key, better payout, instant) vs. sink (keep shooting, worse payout, animated).
-- ✅ Dock repair (`E` key near a dock).
-- ✅ Procedurally-generated world: organic (non-circular-blob) island coastlines, docks, and villages, all seeded/deterministic per page load.
-- ✅ Ambient wildlife: whales (breach + blowhole spout cycle) and dolphins (pods, periodic leaps), fully passive by default.
-- ✅ **Village aggression**: shooting near a village's huts alerts it; villagers appear (larger, more detailed figures as of the size-pass) and fire low-damage, velocity-led arrows at the player — with a real, explicitly shorter-than-cannon range (380 vs. 480–520) — for ~14s per hit, then stand down.
-- ✅ **Wildlife aggression**: shooting any whale/dolphin permanently (until restart) enrages *all* wildlife globally; they home in on and ram the player for real damage, capable of sinking the ship.
-- ✅ Full HUD (health/reload bars, gold, kill count, minimap w/ wind indicator, toasts, contextual action prompt), start/end overlays, mute toggle, help toggle.
-- ✅ Fully synthesized audio (no asset files) via `Audio2` / Web Audio API.
+## 2. Ship visual rules
 
-If any of the above seems to be missing or broken when you view the live file, **something regressed or was never actually finished** — do not assume it's done just because it's listed here. Verify against the code.
+**All moving ships are true top-down sprites.** Three-quarter/isometric/pseudo-3D ship artwork is prohibited because vessels rotate through arbitrary headings.
 
-## 2. What is explicitly NOT implemented (do not assume otherwise)
+Canonical orientation:
 
-- ❌ No win condition, no difficulty scaling over time, no upgrades/shop, no persistence/save-load.
-- ❌ No touch/mobile input handling.
-- ❌ Villages cannot be damaged/destroyed/looted — attacking one only ever produces arrow harassment, nothing else happens to the village itself.
-- ❌ Wildlife has no HP and cannot be killed — only enraged.
-- ❌ No automated/browser-based testing exists or has ever been run against this game (see §4).
-
----
-
-## 3. Chronological history of requests handled in the originating conversation
-
-This is provided so you can infer *intent* behind design choices if you need to make a judgment call that isn't explicitly written down in `DESIGN.md`.
-
-1. **Initial build**: "top-down pirate ship game, plunder other ships, cannon balls, islands/docks/water map, production ready, provide for download, Firefox on Mint Linux." → Built the whole single-file game from scratch: sailing physics, broadside combat, merchant/warship AI, procedural islands (first version used overlapping-circle blobs), docks, minimap, HUD, synthesized audio, start/end screens. Delivered via `present_files` (explicit "provide for download" request → file delivery, not a hosted Artifact link).
-2. **"The islands look weird"** → Diagnosed and fixed: the original island rendering used `ctx.fill('evenodd')` across several overlapping circles, which XORs the overlap regions instead of merging them, producing a punched-out/Swiss-cheese look. Replaced the entire island generation+rendering approach with the radius-per-angle "star polygon" coastline described in `ARCHITECTURE.md` §8, plus shading, animated surf line, texture speckle, and rocks. **This is a load-bearing lesson — see `LESSONS_LEARNED.md` §1, do not reintroduce circle-blob islands.**
-3. **"Add wildlife (whales/dolphins that periodically surface, whales blow their blowhole) and villages (not all islands, small islands shouldn't get them)"** → Added the full `SeaCreature` system and the village generation/rendering system described in `ARCHITECTURE.md` §6 and §8. Also added the generic `z`-height particle trick used for blow spouts and chimney smoke (`LESSONS_LEARNED.md` §3).
-4. **"Let me attack villages (villagers shoot arrows, minor damage) and wildlife (all wildlife rams and can sink my ship)"** → Implemented across two turns:
-   - First pass added the `SeaCreature` enrage/ram *capability* (constructor fields, `update()` branch, ram-damage-on-contact, angry visual tell) but — **critically** — did not yet wire up the actual trigger conditions or the village side at all. Left in an incomplete, non-functional-for-the-user state.
-   - User asked "has my last request been implemented, give me the file" — the agent caught that it was incomplete, explicitly said so, and then finished the remaining ~60% of the work in the same turn: `tryVillageAlert`/`alertVillage`, the full arrow projectile system (`fireArrow`/`updateArrows`/`drawArrows`), villager rendering, the cannonball-collision branches that actually call `triggerWildlifeRage()`/`tryVillageAlert()`, wiring `updateArrows`/`drawArrows` into the main loop, and resetting rage/alert state in `resetGame()`. **Lesson**: when a multi-part feature request spans more than one edit, do not tell the user it's done until every piece is actually wired end-to-end — see `LESSONS_LEARNED.md` §7.
-5. **This request**: "create Design/Architecture/Continuity/Lessons-Learned markdown docs" → produced the four files you're reading now.
-6. **"Make villages/villagers bigger (not too big), give arrows a calculated trajectory + shorter range + better rendering, do it in milestones with a working download after each"** → done in two milestones:
-   - **Milestone 1**: increased hut size (~40% bigger walls/roof) and added a door + window; increased villager figure size, added legs, a curved drawn bow with a visible string, and a nocked arrow; increased the villager's stand-outside-the-hut offset to match. Purely visual.
-   - **Milestone 2**: gave arrows an explicit `ARROW_RANGE` (380 units) and `ARROW_SPEED` (300) — deliberately shorter than any ship's cannon range (player 520 / warship 480); archers now lead their shot using the player's current velocity (`player.velX()/velY()`) with a partial, imperfect lead factor rather than firing straight at the player's position at the instant of release; the village's firing-range check now uses `ARROW_RANGE` directly (previously a separate hardcoded 560, which could exceed the arrow's real travel distance); arrows now carry a fading trail (visually similar treatment to cannonballs) and spawn a small launch puff particle at the moment they're loosed.
-
----
-
-## 4. Verification status — read this before trusting anything
-
-**No visual or interactive testing has ever been performed on this game.** The development container has no browser, no headless-browser tooling (no Puppeteer/Playwright installed, and `bash_tool` has no network egress to install anything even if desired), and no way to execute canvas/DOM code. Every edit in this project's history was verified only by:
-
-```bash
-python3 -c "
-import re
-html = open('pirate_game.html').read()
-m = re.search(r'<script>(.*)</script>', html, re.S)
-open('script_check.js','w').write(m.group(1))
-"
-node --check script_check.js && echo "SYNTAX OK"
+```text
+local +X = bow / forward
+local -X = stern / transom
 ```
 
-This confirms the JavaScript **parses** — it catches typos, mismatched braces, bad syntax. It proves **nothing** about:
-- Whether the game actually runs without throwing at runtime (e.g. a `ReferenceError` from a genuinely-out-of-order top-level dependency would not be caught).
-- Whether gameplay feels right (balance, AI behavior, collision accuracy).
-- Whether anything renders correctly (colors, layering, overlaps, off-by-one viewport culling that clips something visible).
-- Whether audio actually plays / sounds reasonable (`AudioContext` requires a real browser + user gesture; nothing in this environment can validate it).
+The renderer rotates the ship asset using `Ship.heading`.
 
-**If the user reports something is broken, believe them over this document or over a clean `node --check` result** — logic/runtime/visual bugs are entirely plausible and unverified. Reproduce by careful code reading, not by assuming a passing syntax check means correctness.
+Current visual scales:
 
----
+```text
+player    = 2.30
+merchant  = 2.30
+warship   = 2.30
+fishing   = 1.85
+```
 
-## 5. Workflow for making further changes (proven pattern from this project)
+These are presentation-only. Physical hull dimensions and gameplay balance remain separate.
 
-1. `view` the **current** file (don't trust memory or this document's excerpts) — target the specific function/section you're about to touch using `grep -n` first to find line numbers, since the file is ~1700+ lines.
-2. Make edits with `str_replace` (small, targeted) rather than rewriting whole large functions when possible — reduces risk of accidentally reverting an unrelated fix.
-3. Re-run the `node --check` one-liner above after every edit (or batch of related edits) before moving on.
-4. Copy the working copy to the delivery location and re-present:
-   ```bash
-   cp /home/claude/pirate_game.html /mnt/user-data/outputs/pirate_game.html
-   ```
-   then call `present_files` with that path. **Do not** use the `Artifact` publish tool for this game unless the user explicitly asks to host/publish it — the user's original and repeated requests have been for a **downloadable file**, not a hosted link. If a future request does ask for hosting, re-read the publishing rules carefully — some things (window.storage, certain library import styles) work differently between a local file and a published Artifact page; see `LESSONS_LEARNED.md` §8.
-5. Update `CONTINUITY.md` (this file, §1/§2/§3) and, if relevant, `DESIGN.md`/`ARCHITECTURE.md`/`LESSONS_LEARNED.md` before ending your turn, so the next session (human or LLM) has an accurate picture. Treat this as part of "done," not an optional extra.
+The fishing net is a dedicated top-down sprite attached at the transom/local `-X` and trails behind the fishing vessel. The former three static wake lines are disabled; the particle wake remains available.
 
----
+## 3. Current ship/gameplay mechanics
 
-## 6. Open questions / things a future session may want to clarify with the user
+### Player
 
-- Is the current gold/repair/damage balance actually fun, or does anything need tuning? (Untested — see §4.) Particularly: dock repair is currently free/unlimited/instant (35% heal per `E` press, no cooldown) — this may be too generous once actually played.
-- Is permanent (until-restart) wildlife rage too punishing, or is that the intended harsh consequence? `DESIGN.md` §6.2 documents this as *intentional*, but it's worth confirming with the user once they've actually played it, since it was never playtested.
-- Does the user want any of the `DESIGN.md` §8 backlog items (win condition, upgrades, persistence, etc.), or is the game considered "content complete" for now?
-- The world seed is hardcoded (`makeRNG(20260916)`) — every page load produces the identical island/dock/village layout. Is that desired (consistent, learnable map) or should the world be re-randomized per load/session? No one has asked for this to change; flagging because it's a non-obvious deliberate choice baked into the code (`ARCHITECTURE.md` §8).
+`The Wicked Wench` is player controlled, never surrenders, and follows the existing active → sinking → removed lifecycle.
 
+### Merchant
 
----
+Merchants are non-combatants with no functional cannon. They patrol, flee after damage, and use island-aware navigation for patrol and flee destinations. They do not intentionally ram.
 
-## Current session — detailed ship vector pass
+### Warship
 
-- **Completed:** Refactored `Ship.draw()` to use detailed Canvas vector paths inspired by the supplied ship mockup.
-- **Player ship:** one mast and one billowed sail, blue pennant.
-- **Enemy ships:** two masts and two billowed sails.
-- **Details added:** layered hulls, deck planking, hatch/grating, gunports, mast/rigging, bowsprit, sail panel seams, hull highlights, shadows, and stylized wake.
-- **Scale:** added `ships.visual` configuration so rendered ship art is smaller than the mockup and better proportioned to the game's islands and villages. Physical hull dimensions and gameplay balance remain unchanged.
-- **Files changed:** `Blackwater_Bay.html`, `config/gameplay.json`, `docs/ARCHITECTURE.md`, `docs/CONFIGURATION.md`, `docs/DESIGN.md`, `docs/VISUAL_UPGRADES.md`, and this continuity document.
-- **Scope:** no other visual milestone was started.
+Warships patrol until the player enters aggro range, then enter the existing attack/orbit/broadside behavior. Attack orbit destinations now use island-aware navigation, so a blocking island can be routed around rather than crossed. Warships do not intentionally use ramming as a combat strategy.
 
+### Ramming
 
-## Current session — ship top-down and spawn correction
+Ship-to-ship ramming damage is collision-driven. Both vessels can take damage, the rammer receives reduced self-damage, closing speed increases damage, and broadside impacts are more damaging than bow/stern contacts. Merchant and warship AI do not steer toward ships to create ramming attacks.
 
-- **Fixed:** mobile ship art no longer uses the hut-style three-quarter perspective.
-- **Fixed:** ship bow/forward direction now shares the movement coordinate convention (`+X` local axis) and all art rotates from the center origin with `heading`.
-- **Adjusted:** ship presentation scale increased substantially (`player 1.80`, `warship 1.80`, `merchant 1.80`) while leaving physical hull dimensions unchanged.
-- **Fixed:** initial enemy placement now uses a validated ring around the player, with island/player/entity separation checks and a bounded fallback. This addresses the report that enemy vessels were no longer appearing during play.
-- **Preserved:** two-mast enemy design, one-mast player design, detailed vector paths, external gameplay configuration, and all combat/AI logic.
+### Fishing vessel
+
+Fishing vessels are a separate population from the enemy cap. Their loop is:
+
+```text
+search school
+→ approach
+→ deploy nets
+→ make fishing passes
+→ retrieve nets
+→ repeat until full
+→ route to nearest existing dock
+→ unload
+→ search again
+```
+
+They use existing docks only. Fishing unloading is AI-only and does not pass through the player's `tryInteract()` repair path. They have no intentional combat objective.
+
+## 4. World and wildlife
+
+- 15 deterministic irregular islands.
+- 6 existing docks, used by player repair and by fishing-vessel unloading/AI destinations.
+- Villages on eligible islands; villages are non-destructible in the current design.
+- 6 whales and 5 dolphin pods; attacking wildlife enrages the wildlife globally for the remainder of the run.
+- 9 persistent fish schools; fish schools are separate from the whale/dolphin `wildlife` array and are not part of wildlife rage/combat.
+- Wildlife sounds are currently disabled through `audio.wildlifeEnabled = false`.
+
+## 5. Navigation completion
+
+All six navigation milestones are complete.
+
+| Milestone | Status | Purpose |
+|---|---|---|
+| 1 | **[x] COMPLETE** | Shared island-aware patrol routing |
+| 2 | **[x] COMPLETE** | Patrol naturalness/regression tuning |
+| 3 | **[x] COMPLETE** | Universal stuck detection and recovery |
+| 4 | **[x] COMPLETE** | Warship attack / merchant flee integration |
+| 5 | **[x] COMPLETE** | Fishing-vessel navigation integration |
+| 6 | **[x] COMPLETE** | Stress and regression suite |
+
+The complete navigation architecture is documented in `docs/mechanics/NAVIGATION.md` and the milestone history in `docs/mechanics/NAVIGATION_MILESTONES.md`.
+
+## 6. Navigation architecture
+
+Navigation is a target-to-route translator, not a replacement for ship physics:
+
+```text
+AI state chooses destination
+        ↓
+navigation plans a safe route
+        ↓
+existing steering follows route target
+        ↓
+existing Ship movement/wind/turn physics
+        ↓
+islandCollision() remains physical land authority
+```
+
+Rules:
+
+- direct-route-first for open water;
+- island-aware routes only when needed;
+- route smoothing/lookahead is bounded and throttled;
+- dynamic attack/flee/fishing targets are refreshed on a cadence rather than every frame;
+- stuck recovery is an independent fail-safe that uses measured displacement and does not teleport;
+- navigation never intentionally creates ramming behavior;
+- navigation does not alter collision, combat, cargo, dock repair, or sinking mechanics.
+
+## 7. Automated testing status
+
+The project contains:
+
+- `tests/navigation_test_suite.js` — dependency-free Node test runner tied to the live HTML navigation implementation;
+- `tests/navigation_lab.html` — visual diagnostic scenarios;
+- `tests/NAVIGATION_TESTING.md` — test instructions and authoring rules;
+- `tests/NAVIGATION_M6_STRESS_REPORT.md` — Milestone 6 regression report.
+
+Latest full regression result:
+
+```text
+Standard: PASS 42 | KNOWN GAP 0 | FAIL 0
+Strict:   PASS 42 | KNOWN GAP 0 | FAIL 0
+Repeat25: PASS 1050 | KNOWN GAP 0 | FAIL 0
+```
+
+The user has also manually playtested the navigation through the completed milestones to the best of their ability and reported that warships successfully navigate around islands while attacking.
+
+Automated tests are not a substitute for browser playtesting of visual quality, feel, audio, or rare runtime timing issues.
+
+## 8. Git workflow
+
+The user has a local Git repository and wants the workflow kept simple.
+
+Normal milestone process:
+
+```text
+download archive
+→ extract archive
+→ copy/replace project contents over local project
+→ DO NOT replace .git
+→ run navigation tests
+→ manually test game
+→ git add .
+→ git commit -m "Complete <milestone name>"
+```
+
+See `docs/GIT_WORKFLOW.md`. Do not introduce advanced merge/rebase/cherry-pick instructions unless a real conflict requires them.
+
+## 9. Current next-step posture
+
+Navigation is currently complete through Milestone 6. Do not start another navigation milestone unless the user asks for additional navigation work.
+
+For any new feature:
+
+1. read the current live HTML and relevant mechanics docs;
+2. identify affected systems and preservation invariants;
+3. update the relevant mechanics documents;
+4. add or extend automated tests when practical;
+5. manually test the actual game when possible;
+6. update continuity and lessons learned before ending the session;
+7. provide a complete project archive.
+
+## 10. Important preserved functionality
+
+Do not accidentally break:
+
+- existing dock repair with `E` / right click;
+- existing six-dock world geometry;
+- player interaction priority: surrendering ship → treasure → dock repair;
+- shared ship collision and ramming rules;
+- merchant non-combat intent;
+- warship broadside/orbit combat behavior;
+- fishing-vessel fish-school loop and existing-dock unloading;
+- top-down ship orientation;
+- ship sinking state and animations;
+- wildlife rage behavior and current wildlife sound-off setting;
+- deterministic world generation;
+- synchronized external/embedded configuration;
+- navigation regression harness.
+
+## 11. Session history summary
+
+### Ship visual enhancement
+Supplied pirate/merchant/warship artwork was integrated as true top-down assets. Multiple visual scale corrections were made after user playtesting; current player/merchant/warship scale is 2.30, preserving physical hull dimensions.
+
+### Ship sinking animations
+Pirate, merchant, and warship sinking animations were added as rendering layers over the existing 2-second sinking state. The sinking state machine and payout behavior were preserved.
+
+### Wildlife sound change
+Wildlife-specific ambient sounds were turned off while the rest of the audio system remained available.
+
+### Fish schools
+Nine slow-moving schools were added as separate ambient resource populations for future fishing gameplay.
+
+### Fishing vessels
+Fishing vessels were added with top-down art, a transom-towed trawl net, fish cargo, fish-school targeting, repeated fishing passes, existing-dock unloading, sinking visuals, and shared ship mechanics where relevant. No new docks were created.
+
+### Ramming
+Ship-to-ship ramming was changed from soft collision only to collision damage with speed/directional effects. Merchants and warships were explicitly not given intentional ramming AI.
+
+### Navigation
+The navigation project was deliberately broken into six milestones and completed sequentially. Milestones 1–6 now cover island-aware routing, natural patrol steering, generic stuck recovery, combat-state integration, fishing integration, and stress/regression testing.
+
+### Documentation/testing
+The project now contains a mechanics index, detailed mechanic documents, continuity files, a lessons-learned document, a simple Git workflow document, a navigation milestone tracker, a navigation testing guide, a visual Navigation Lab, and a Milestone 6 stress report.
+
+## 12. Human-session note
+
+The user may replace project files from LLM-delivered archives using the simple Git workflow. New sessions should avoid assuming the absolute local path, Git branch name, or commit hash; ask/read the user's current repository state when necessary.

@@ -65,7 +65,7 @@ All numeric balance lives in `spawnEnemy()`, `resetGame()`, and the `SeaCreature
 
 ### 4.2 Merchant ships (tan sails, "Fat Duchess" etc.)
 - Hull 55 HP, speed 95, turn rate 1.0, **no cannons** (`cannonRange: 0`, effectively cannot fire).
-- AI: patrols between random waypoints / docks; once damaged, flees directly away from the player at max speed and does not re-engage until the player is far away again.
+- AI: patrols between random waypoints / docks; when damaged, flees away from the player using the shared island-aware navigation layer and preserves the existing flee-state behavior.
 - Gold value 50–110 (before the 0.6×/1.5× sink-vs-plunder multiplier, see §5).
 
 ### 4.3 Warships (grey/navy sails, "HMS ..." names)
@@ -87,6 +87,12 @@ Purely ambient by default; see §6 for the "attack them" consequence.
 - 5–10 huts arranged in an arc along the coastline, centered on the island's dock angle if it has one (so the village reads as "the settlement behind the dock"). Huts render with a door and window for readability at a glance, sized to be clearly visible without dominating the island.
 - ~30% of huts have a periodic smoke wisp for atmosphere, regardless of alert state.
 - Villages are otherwise passive scenery until attacked (§6). When alerted, a villager figure (legs, tunic, head, a curved drawn bow with a visible string and a nocked arrow) appears just outside each hut, sized to be easy to spot on the coastline.
+
+### 4.7 Fish schools
+- Nine persistent schools move slowly across the world. Fish schools are separate from whale/dolphin wildlife and are not part of combat or wildlife rage. They are the resource population for the fishing-vessel system.
+
+### 4.8 Fishing vessels
+- Three AI fishing vessels operate independently of the enemy population cap. They find fish schools, tow a top-down trawl net from the transom, make repeated fishing passes until the 120-fish hold is full, navigate to the nearest existing dock, unload, and repeat. They use merchant-equivalent movement/collision/surrender/sinking conventions where relevant but have no offensive combat objective or intentional ramming behavior.
 
 ---
 
@@ -136,17 +142,25 @@ These two systems exist to give the player **optional, clearly-telegraphed extra
 - **Palette**: navy/teal deep water, warm parchment/gold UI chrome, weathered wood browns — a "ship's log / treasure map" aesthetic. CSS custom properties for the palette live at the top of the `<style>` block (`--ink`, `--parchment`, `--gold`, `--sea-deep`, etc.) — reuse these rather than hardcoding new colors in UI work.
 - **Typography**: `Pirata One` / `IM Fell English` display faces via Google Fonts `@import`, with a Georgia/Times/serif fallback stack so the UI still looks intentional if the font request fails (offline play, blocked network, etc.).
 - **Islands**: procedurally-outlined coastlines (see `ARCHITECTURE.md` §"World Generation") with a sand ring, shallow-water halo, animated dashed surf line, directional-gradient land shading, fixed grass-texture speckle, optional rock outcrops, and hand-drawn tree clusters. This replaced an earlier "overlapping circles" approach that looked broken — **do not go back to circle-blob islands** (see `LESSONS_LEARNED.md`).
-- **Ships**: drawn procedurally as canvas paths (no sprite images anywhere in the game — everything is vector shapes drawn per frame). Hull, sails, bowsprit, flag, wake trail.
+- **Ships**: moving vessels use dedicated true top-down sprites rotated by ship heading. The sprite presentation scale is separate from physical hull dimensions. Fishing vessels additionally use a dedicated top-down trawl-net sprite at the transom; long static three-line wake guides are disabled.
 - **Wildlife**: also pure vector — whale/dolphin bodies, dorsal fins, tail flukes drawn with canvas paths, opacity-driven "under the surface" fade.
 - **Villages**: small vector huts (walls + diamond thatched roof) with an optional stick-figure villager that only renders while alerted.
 - **Particles**: a single generic particle system handles splashes, muzzle smoke, wake, bubbles, blow-spout mist, chimney smoke, and hit sparks — all differ only by the parameters passed to `addParticle()` (see `ARCHITECTURE.md`). New effects should reuse this system rather than inventing a parallel one.
-- **Audio**: 100% synthesized at runtime via the Web Audio API (`Audio2` object) — oscillator tones + filtered noise bursts. No audio files are loaded, so there's nothing to fail to load and no asset licensing to worry about. Every gameplay event that needs a sound should get a small dedicated method on `Audio2` (see existing `cannon()`, `hit()`, `splash()`, `splashSoft()`, `blow()`, `sink()`, `coin()`, `plunder()` for the pattern).
+- **Audio**: 100% synthesized at runtime via the Web Audio API (`Audio2` object) — oscillator tones + filtered noise bursts. No audio files are loaded, so there's nothing to fail to load and no asset licensing to worry about. Wildlife-generated ambient/ram sounds are currently disabled by `audio.wildlifeEnabled = false`; other game sounds remain enabled. Every gameplay event that needs a sound should get a small dedicated method on `Audio2` (see existing `cannon()`, `hit()`, `splash()`, `splashSoft()`, `blow()`, `sink()`, `coin()`, `plunder()` for the pattern).
+
+---
+
+## 7.1 Navigation and testing current state
+
+All six planned navigation milestones are complete. Ships now use island-aware route planning for patrol, warship attack positioning, merchant flee movement, and fishing-vessel school/dock destinations. A generic stuck-recovery fail-safe is shared by non-player ships. Navigation is direct-route-first, throttled, and built on the existing Ship movement/collision systems.
+
+The project includes a dependency-free Node navigation test suite and a browser Navigation Lab. These are regression tools, not replacements for human gameplay testing.
 
 ---
 
 ## 8. Known Gaps / Ideas for Future Content
 
-Nothing below is started — this is a backlog, not a promise. Cross-check `CONTINUITY.md` before assuming any of this is still un-built, since that file is the actual source of truth for "what's done."
+Nothing below is currently started. Cross-check `CONTINUITY.md` and the mechanic index before assuming any backlog item is still un-built.
 
 - **Win condition / progression**: currently endless. Could add a gold target, a "most wanted" difficulty ramp, named/unique bounty ships, or a home port you can retire to.
 - **Upgrades**: spend gold on hull/cannon/speed upgrades at a dock. Currently gold is purely a scoreboard number.

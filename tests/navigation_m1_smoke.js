@@ -34,7 +34,7 @@ const context = {
       validationIntervalSeconds: 0.55,
       relevanceCorridorPadding: 260,
       maxRelevantIslands: 6,
-      ringOffset: 18
+      ringOffset: 40
     }}}
   },
   clamp: (v,a,b) => Math.max(a, Math.min(b,v)),
