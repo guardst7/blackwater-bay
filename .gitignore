@@ -1,5 +1,6 @@
 # Node
 node_modules/
+/_site/
 
 # Test output
 navigation-test-results.txt
