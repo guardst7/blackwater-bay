@@ -16,7 +16,7 @@ const path = require('path');
 const vm = require('vm');
 
 const HTML_PATH = path.join(__dirname, '..', 'Blackwater_Bay.html');
-const html = fs.readFileSync(HTML_PATH, 'utf8');
+const html = fs.readFileSync(HTML_PATH, 'utf8').replace(/\r\n/g, '\n');
 const NAV_MARKER = '// Island-aware navigation — Milestone 1';
 const NAV_END_MARKER = 'function findClearSpawn';
 const navStart = html.indexOf(NAV_MARKER);
