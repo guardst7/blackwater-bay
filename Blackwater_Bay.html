@@ -4222,9 +4222,12 @@ for(const dialog of [touchHelpDialog, touchChartDialog]){
 // Rendering: water
 // ---------------------------------------------------------------------
 let waterTime = 0;
+function traceRipple(g,x,y){
+  g.moveTo(x-14,y);
+  g.quadraticCurveTo(x,y-8,x+14,y);
+}
+
 function drawWater(g){
-  g.fillStyle = '#0b3752';
-  g.fillRect(0,0,W,H);
   // large soft bands
   const bandSpacing = 140;
   g.save();
@@ -4248,11 +4251,42 @@ function drawWater(g){
       const px = x+offX, py=y+offY;
       const wob = Math.sin((px+py)*0.01 + waterTime*1.3)*6;
       g.beginPath();
-      g.moveTo(px-14,py+wob);
-      g.quadraticCurveTo(px, py-8+wob, px+14, py+wob);
+      traceRipple(g,px,py+wob);
       g.stroke();
     }
   }
+  g.restore();
+}
+
+function drawWorldWater(g){
+  // Cover the rotated viewport with a grid measured in world coordinates.
+  const left = camera.x + camera.left, right = camera.x + camera.right;
+  const top = camera.y + camera.top, bottom = camera.y + camera.bottom;
+  const bandSpacing = 140, bandDrift = waterTime*18;
+  const firstBand = Math.floor((top-bandDrift)/bandSpacing);
+  g.save();
+  g.globalAlpha = 0.10;
+  for(let i=firstBand; i*bandSpacing+bandDrift<=bottom; i++){
+    const y = i*bandSpacing + bandDrift - camera.y;
+    g.fillStyle = i%2===0 ? '#1c6a91' : '#0e4a6b';
+    g.fillRect(camera.left-1,y,camera.right-camera.left+2,bandSpacing*0.6);
+  }
+  g.restore();
+
+  const spacing = 90, drift = waterTime*22, margin = 20;
+  const firstX = Math.ceil((left-margin-drift)/spacing)*spacing;
+  const firstY = Math.ceil((top-margin)/spacing)*spacing;
+  g.save();
+  g.strokeStyle = 'rgba(255,255,255,0.06)';
+  g.lineWidth = 2;
+  g.beginPath();
+  for(let wx=firstX; wx+drift<=right+margin; wx+=spacing){
+    for(let wy=firstY; wy<=bottom+margin; wy+=spacing){
+      const wob = Math.sin((wx+wy)*0.01 + waterTime*1.3)*6;
+      traceRipple(g,wx+drift-camera.x,wy+wob-camera.y);
+    }
+  }
+  g.stroke();
   g.restore();
 }
 
@@ -4964,14 +4998,19 @@ function frame(now){
   }
 
   // ---- render ----
+  const showShips = gameState==='playing' || gameState==='ended';
+  const worldWater = showShips && cameraView==='ship-up';
   ctx.clearRect(0,0,W,H);
-  drawWater(ctx);
+  ctx.fillStyle = '#0b3752';
+  ctx.fillRect(0,0,W,H);
+  if(!worldWater) drawWater(ctx);
   if(camera.angle){
     ctx.save();
     ctx.translate(W/2,H/2);
     ctx.rotate(camera.angle);
     ctx.translate(-W/2,-H/2);
   }
+  if(worldWater) drawWorldWater(ctx);
   drawWildlife(ctx);
   drawIslands(ctx);
   drawDocks(ctx);
@@ -4980,7 +5019,6 @@ function frame(now){
   drawCannonballs(ctx);
   drawArrows(ctx);
 
-  const showShips = gameState==='playing' || gameState==='ended';
   if(showShips){
     const drawable = allShips().filter(s=>s.state!=='removed')
       .sort((a,b)=>camera.sin*(a.x-b.x) + camera.cos*(a.y-b.y));
