@@ -229,6 +229,10 @@
   #mapReveal{ padding: 12px max(12px, var(--safe-right)) 12px max(12px, var(--safe-left)); }
   #mapRevealCanvas{ max-width:100%; height:auto; }
   #toastArea, #actionPrompt, #statusPanel, #treasurePanel{ pointer-events:none; }
+  #viewSettingsBtn{
+    pointer-events:auto; min-height:32px; margin-top:6px;
+    font-size:14px; padding:3px 9px;
+  }
 
   #touchChartBtn, #touchHelpBtn, #touchControls{ display:none; }
   .touch-mode{ cursor:auto; }
@@ -247,7 +251,7 @@
     width:min(250px, calc(100% - var(--hud-left) - var(--hud-right) - 124px));
     min-width:0; padding:4px 8px;
   }
-  .touch-mode #shipName, .touch-mode #statusPanel .statRow:last-child{ display:none; }
+  .touch-mode #shipName, .touch-mode #plunderStat, .touch-mode #viewSettingsBtn{ display:none; }
   .touch-mode .barRow{ gap:5px; margin:3px 0; }
   .touch-mode .barLabel{ width:43px; letter-spacing:0; }
   .touch-mode .barTrack{ height:8px; }
@@ -334,6 +338,16 @@
   .voyageDialog[open]{ display:flex; flex-direction:column; }
   .voyageDialog .panelScroll{ padding:0 2px; }
   .voyageDialog h2{ margin:0 0 6px; }
+  .cameraSettings{
+    min-width:0; margin:4px 0 12px; padding:2px 10px 8px;
+    border:1px solid var(--wood-light); border-radius:8px;
+  }
+  .cameraSettings legend{ color:var(--gold-bright); padding:0 5px; }
+  .cameraSettings label{
+    display:flex; gap:10px; align-items:center; min-height:44px; cursor:pointer;
+  }
+  .cameraSettings input{ width:18px; height:18px; margin:0; flex:none; accent-color:var(--gold-bright); }
+  .cameraSettings small{ display:block; color:var(--parchment-dark); }
   .dialogActions{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
   .dialogActions .hudButton{ flex:1; }
   .dialogActions .resume{ background:var(--gold-bright); color:var(--ink); font-weight:bold; }
@@ -388,7 +402,8 @@
       <div class="barTrack"><div class="barFill" id="reloadFill" style="width:100%"></div></div>
     </div>
     <div class="statRow"><span>Doubloons</span><span id="goldValue">0</span></div>
-    <div class="statRow"><span>Ships Plundered</span><span id="killValue">0</span></div>
+    <div class="statRow" id="plunderStat"><span>Ships Plundered</span><span id="killValue">0</span></div>
+    <button class="hudButton" id="viewSettingsBtn" type="button" aria-haspopup="dialog">Settings</button>
   </div>
 
   <div id="minimapWrap">
@@ -469,6 +484,7 @@
     <div class="panelFooter">
       <div class="installActions">
         <button class="playBtn" id="startBtn" type="button">Set Sail</button>
+        <button class="hudButton" id="startSettingsBtn" type="button" aria-haspopup="dialog">Settings</button>
         <button class="hudButton" type="button" data-install-app hidden>Install app</button>
       </div>
       <p data-app-status role="status" hidden></p>
@@ -503,8 +519,15 @@
 </div>
 
 <dialog class="panel voyageDialog" id="touchHelpDialog" aria-labelledby="touchHelpTitle">
-  <h2 id="touchHelpTitle">Controls</h2>
+  <h2 id="touchHelpTitle">Help &amp; Settings</h2>
   <div class="panelScroll">
+    <fieldset class="cameraSettings">
+      <legend>Camera view</legend>
+      <label><input type="radio" name="camera-view" value="world-up" checked>
+        <span>World up <small>The bay stays fixed as your ship turns.</small></span></label>
+      <label><input type="radio" name="camera-view" value="ship-up">
+        <span>Ship up <small>Your bow stays at the top as the bay turns.</small></span></label>
+    </fieldset>
     <p><strong>Helm.</strong> Touch the helm area and drag up to sail, down to brake or reverse, or sideways to turn. Drag diagonally to sail and turn together. Drag a little for fine control or farther for more power. Let go to coast.</p>
     <p><strong>Cannons.</strong> Tap Port for the ship's left side or Starboard for its right. Both sides share a reload timer.</p>
     <p><strong>Actions.</strong> Tap Plunder, Dig, or Repair when the action is available.</p>
@@ -516,7 +539,7 @@
   </div>
   <form class="dialogActions" method="dialog">
     <button class="hudButton" id="touchSoundBtn" type="button">Sound on</button>
-    <button class="hudButton resume" type="submit">Resume</button>
+    <button class="hudButton resume" id="closeHelpBtn" type="submit">Resume</button>
   </form>
 </dialog>
 
@@ -1833,7 +1856,7 @@ class SeaCreature{
   }
   draw(g,camera){
     const sx = this.x-camera.x, sy = this.y-camera.y-(this.z||0);
-    if(sx<-100||sx>W+100||sy<-100||sy>H+100) return;
+    if(outsideView(sx,sy,100)) return;
     if(this.visibility<0.05) return;
     g.save();
     g.globalAlpha = clamp(this.visibility,0,1);
@@ -1998,7 +2021,7 @@ class FishSchool {
   draw(g,camera){
     const sx = this.x-camera.x, sy = this.y-camera.y;
     const pad = this.radius+30;
-    if(sx < -pad || sx > W+pad || sy < -pad || sy > H+pad) return;
+    if(outsideView(sx,sy,pad)) return;
     const cfg = CONFIG.spawning.wildlife.fishSchools;
 
     g.save();
@@ -2269,7 +2292,7 @@ function updateArrows(dt){
 function drawArrows(g){
   for(const a of arrows){
     const sx=a.x-camera.x, sy=a.y-camera.y;
-    if(sx<-40||sx>W+40||sy<-40||sy>H+40) continue;
+    if(outsideView(sx,sy,40)) continue;
     for(let i=0;i<a.trail.length;i++){
       const tp = a.trail[i];
       g.save();
@@ -3490,7 +3513,7 @@ class Ship{
   }
   draw(g, camera){
     const sx = this.x-camera.x, sy = this.y-camera.y;
-    if(sx < -180 || sx > W+180 || sy < -180 || sy > H+180) return;
+    if(outsideView(sx,sy,180)) return;
 
     const art = CONFIG.ships.visual[this.type] || CONFIG.ships.visual.merchant;
     const sprite = SHIP_SPRITES[this.type];
@@ -3581,21 +3604,22 @@ class Ship{
     g.restore();
 
     // Health/surrender UI remains screen-aligned, independent of ship rotation.
-    if(!this.isPlayer && this.state!=='sinking'){
+    if(!this.isPlayer && this.state!=='sinking' && (this.health<this.maxHealth || this.state==='surrendering')){
       const hp = this.health/this.maxHealth;
+      const offset = this.hull.width*scale;
+      g.save();
+      g.translate(sx,sy);
+      if(camera.angle) g.rotate(-camera.angle);
       if(hp<0.999){
-        g.save();
-        g.translate(sx,sy - this.hull.width*scale - 14);
-        g.fillStyle='rgba(0,0,0,0.5)'; g.fillRect(-20,-4,40,7);
+        g.fillStyle='rgba(0,0,0,0.5)'; g.fillRect(-20,-offset-18,40,7);
         g.fillStyle = this.state==='surrendering' ? '#f2d34a' : (hp>0.5?'#5bd15b':'#e0522f');
-        g.fillRect(-19,-3,38*hp,5);
-        g.restore();
+        g.fillRect(-19,-offset-17,38*hp,5);
       }
       if(this.state==='surrendering'){
-        g.save(); g.translate(sx,sy-this.hull.width*scale-24);
         g.font='11px var(--font-body)'; g.fillStyle='#f2f2f2'; g.textAlign='center';
-        g.fillText('⚑ surrendering',0,0); g.restore();
+        g.fillText('⚑ surrendering',0,-offset-24);
       }
+      g.restore();
     }
   }
 }
@@ -3628,11 +3652,64 @@ function pickName(type){
 let enemies = [];
 let fishingVessels = [];
 let player = null;
-let camera = { x:0, y:0 };
+const camera = { x:0, y:0, angle:0, cos:1, sin:0, left:0, right:0, top:0, bottom:0 };
+const cameraPreferenceKey = 'blackwater-bay.camera-view';
+let cameraView = readCameraView();
 let toasts = [];
 let gold = 0, kills = 0;
 let gameState = 'start'; // start, playing, ended
 let elapsed = 0;
+
+function readCameraView(){
+  try {
+    if(localStorage.getItem(cameraPreferenceKey) === 'ship-up') return 'ship-up';
+  } catch {} // Storage may be unavailable in private or local-file browsing.
+  return 'world-up';
+}
+
+function updateViewBounds(){
+  // Enclose the rotated screen rectangle for world-space culling.
+  const halfWidth = (Math.abs(camera.cos)*W + Math.abs(camera.sin)*H)/2;
+  const halfHeight = (Math.abs(camera.sin)*W + Math.abs(camera.cos)*H)/2;
+  camera.left = W/2 - halfWidth;
+  camera.right = W/2 + halfWidth;
+  camera.top = H/2 - halfHeight;
+  camera.bottom = H/2 + halfHeight;
+}
+
+function outsideView(x,y,padding){
+  return x<camera.left-padding || x>camera.right+padding ||
+    y<camera.top-padding || y>camera.bottom+padding;
+}
+
+function worldToScreen(x,y){
+  const dx = x - camera.x - W/2, dy = y - camera.y - H/2;
+  return {x:W/2 + dx*camera.cos - dy*camera.sin, y:H/2 + dx*camera.sin + dy*camera.cos};
+}
+
+function screenToWorld(x,y){
+  const dx = x - W/2, dy = y - H/2;
+  return {x:camera.x + W/2 + dx*camera.cos + dy*camera.sin,
+    y:camera.y + H/2 - dx*camera.sin + dy*camera.cos};
+}
+
+function updateCamera(dt,snap=false){
+  const shipUp = cameraView === 'ship-up';
+  const angle = shipUp ? -Math.PI/2 - player.heading : 0;
+  if(angle !== camera.angle){
+    camera.angle = angle;
+    camera.cos = Math.cos(angle);
+    camera.sin = Math.sin(angle);
+    updateViewBounds();
+  }
+  const lead = CONFIG.runtime.cameraFollowLeadDistance;
+  const targetX = player.x - W/2 + Math.cos(player.heading)*lead;
+  const targetY = player.y - H/2 + Math.sin(player.heading)*lead;
+  // Follow the bow exactly in Ship up so the ship stays at a fixed screen position.
+  const follow = shipUp || snap ? 1 : Math.min(1,dt*CONFIG.runtime.cameraFollowSmoothing);
+  camera.x = lerp(camera.x,targetX,follow);
+  camera.y = lerp(camera.y,targetY,follow);
+}
 
 function resizePlayfield(){
   const {width, height} = canvas.getBoundingClientRect();
@@ -3653,6 +3730,7 @@ function resizePlayfield(){
   canvas.width = pixelWidth;
   canvas.height = pixelHeight;
   ctx.setTransform(pixelWidth / W, 0, 0, pixelHeight / H, 0, 0);
+  updateViewBounds();
 }
 
 function awardGold(amount, x,y, message){
@@ -3992,7 +4070,8 @@ function tryFire(side){
   const bounds = canvas.getBoundingClientRect();
   const x = (mouseScreen.x - bounds.left) * W / bounds.width;
   const y = (mouseScreen.y - bounds.top) * H / bounds.height;
-  player.fireBroadside(camera.x + x, camera.y + y);
+  const target = screenToWorld(x,y);
+  player.fireBroadside(target.x,target.y);
 }
 function availableInteraction(){
   if(!canControlShip()) return null;
@@ -4097,28 +4176,45 @@ function showTreasureChart(showTreasure){
   touchChartDialog.querySelector('.panelScroll').scrollTop = 0;
 }
 function openVoyageDialog(dialog){
-  if(gameState !== 'playing' || voyagePaused()) return;
+  if(voyagePaused() || (gameState !== 'playing' && !(gameState === 'start' && dialog === touchHelpDialog))) return;
   clearPlayerInput();
   if(dialog === touchChartDialog){
     chartTreasureBtn.hidden = !treasureHunt;
     showTreasureChart(false);
     if(treasureHunt) chartTreasureCanvas.getContext('2d').drawImage(mapRevealCanvas, 0, 0);
   }
+  if(dialog === touchHelpDialog){
+    document.getElementById('closeHelpBtn').textContent = gameState === 'playing' ? 'Resume' : 'Done';
+    dialog.querySelector('.panelScroll').scrollTop = 0;
+  }
   dialog.showModal();
+}
+for(const setting of document.querySelectorAll('input[name="camera-view"]')){
+  setting.checked = setting.value === cameraView;
+  setting.addEventListener('change', ()=>{
+    if(!setting.checked) return;
+    cameraView = setting.value;
+    try { localStorage.setItem(cameraPreferenceKey,cameraView); } catch {}
+    if(player) updateCamera(0,true);
+  });
 }
 document.getElementById('toggleHelp').addEventListener('click', ()=>{
   toggleControlsBar();
   canvas.focus({preventScroll:true});
 });
-document.getElementById('touchHelpBtn').addEventListener('click', ()=>openVoyageDialog(touchHelpDialog));
+for(const id of ['touchHelpBtn','startSettingsBtn','viewSettingsBtn']){
+  document.getElementById(id).addEventListener('click', ()=>openVoyageDialog(touchHelpDialog));
+}
 document.getElementById('touchChartBtn').addEventListener('click', ()=>openVoyageDialog(touchChartDialog));
 chartTreasureBtn.addEventListener('click', ()=>showTreasureChart(chartTreasure.hidden));
 for(const button of [muteBtn, touchSoundBtn]) button.addEventListener('click', toggleSound);
 for(const dialog of [touchHelpDialog, touchChartDialog]){
   dialog.addEventListener('close', ()=>{
     clearPlayerInput();
-    enableGameAudio();
-    canvas.focus({preventScroll:true});
+    if(gameState === 'playing'){
+      enableGameAudio();
+      canvas.focus({preventScroll:true});
+    }
   });
 }
 
@@ -4176,7 +4272,7 @@ function drawIslands(g){
   for(const isl of islands){
     const sx = isl.x-camera.x, sy = isl.y-camera.y;
     const reach = isl.radius*1.7;
-    if(sx<-reach||sx>W+reach||sy<-reach||sy>H+reach) continue;
+    if(outsideView(sx,sy,reach)) continue;
 
     g.save(); g.translate(sx,sy);
 
@@ -4553,7 +4649,8 @@ function drawIslands(g){
 function drawDocks(g){
   for(const d of docks){
     const sx1 = d.x-camera.x, sy1=d.y-camera.y, sx2=d.ex-camera.x, sy2=d.ey-camera.y;
-    if(Math.max(sx1,sx2)<-200||Math.min(sx1,sx2)>W+200||Math.max(sy1,sy2)<-200||Math.min(sy1,sy2)>H+200) continue;
+    if(Math.max(sx1,sx2)<camera.left-200 || Math.min(sx1,sx2)>camera.right+200 ||
+      Math.max(sy1,sy2)<camera.top-200 || Math.min(sy1,sy2)>camera.bottom+200) continue;
     g.save();
     const midx=(sx1+sx2)/2, midy=(sy1+sy2)/2;
     g.translate(midx,midy); g.rotate(d.angle);
@@ -4580,7 +4677,7 @@ function drawDocks(g){
 function drawParticles(g){
   for(const p of particles){
     const sx=p.x-camera.x, sy=p.y-camera.y-(p.z||0);
-    if(sx<-50||sx>W+50||sy<-50||sy>H+50) continue;
+    if(outsideView(sx,sy,50)) continue;
     g.save();
     g.globalAlpha = clamp(p.life*1.6,0,1);
     g.fillStyle = p.color;
@@ -4622,7 +4719,7 @@ function drawParticles(g){
 function drawTreasureMarker(g){
   if(!treasureHunt) return;
   const sx = treasureHunt.markX-camera.x, sy = treasureHunt.markY-camera.y;
-  if(sx<-60||sx>W+60||sy<-60||sy>H+60) return;
+  if(outsideView(sx,sy,60)) return;
   const pulse = 0.6+0.4*Math.sin(treasureHunt.pulseT*3);
   g.save();
   g.translate(sx,sy);
@@ -4670,7 +4767,8 @@ function drawFloatingGold(g,dt){
   for(let i=floatingGold.length-1;i>=0;i--){
     const fg = floatingGold[i];
     fg.life -= dt;
-    const sx=fg.x-camera.x, sy=fg.y-camera.y - (1-fg.life)*30;
+    const {x:sx, y} = worldToScreen(fg.x,fg.y);
+    const sy = y - (1-fg.life)*30;
     g.save();
     g.globalAlpha = clamp(fg.life,0,1);
     g.font='bold 16px var(--font-body)';
@@ -4712,7 +4810,17 @@ function drawMinimap(){
   }
   if(player){
     miniCtx.fillStyle='#ffffff';
-    miniCtx.beginPath(); miniCtx.arc(player.x*scale, player.y*scale, 3.4, 0, TAU); miniCtx.fill();
+    if(cameraView === 'ship-up'){
+      miniCtx.save();
+      miniCtx.translate(player.x*scale,player.y*scale);
+      miniCtx.rotate(player.heading);
+      miniCtx.beginPath();
+      miniCtx.moveTo(6,0); miniCtx.lineTo(-4,-3.5); miniCtx.lineTo(-4,3.5);
+      miniCtx.closePath(); miniCtx.fill();
+      miniCtx.restore();
+    } else {
+      miniCtx.beginPath(); miniCtx.arc(player.x*scale, player.y*scale, 3.4, 0, TAU); miniCtx.fill();
+    }
   }
   if(treasureHunt){
     const tx = treasureHunt.markX*scale, ty = treasureHunt.markY*scale;
@@ -4726,7 +4834,21 @@ function drawMinimap(){
   }
   // viewport rect
   miniCtx.strokeStyle='rgba(255,255,255,0.6)'; miniCtx.lineWidth=1;
-  miniCtx.strokeRect(camera.x*scale, camera.y*scale, W*scale, H*scale);
+  if(camera.angle){
+    const corners = [screenToWorld(0,0),screenToWorld(W,0),screenToWorld(W,H),screenToWorld(0,H)];
+    miniCtx.beginPath();
+    miniCtx.moveTo(corners[0].x*scale,corners[0].y*scale);
+    for(const corner of corners.slice(1)) miniCtx.lineTo(corner.x*scale,corner.y*scale);
+    miniCtx.closePath(); miniCtx.stroke();
+  } else {
+    miniCtx.strokeRect(camera.x*scale, camera.y*scale, W*scale, H*scale);
+  }
+  if(cameraView === 'ship-up'){
+    miniCtx.save();
+    miniCtx.fillStyle='#f4d876'; miniCtx.font='bold 11px Georgia';
+    miniCtx.fillText('N',8,16);
+    miniCtx.restore();
+  }
   // wind arrow
   miniCtx.save();
   miniCtx.translate(s-18,18);
@@ -4797,15 +4919,6 @@ function frame(now){
     updateParticles(dt);
     updateTreasureHunt(dt);
 
-    if(treasureHunt){
-      const dx = treasureHunt.markX-player.x, dy = treasureHunt.markY-player.y;
-      treasureArrowEl.style.transform = 'rotate('+(Math.atan2(dy,dx)*180/Math.PI)+'deg)';
-      treasureDistEl.textContent = Math.round(Math.hypot(dx,dy))+' units';
-      treasurePanelEl.classList.remove('hidden');
-    } else {
-      treasurePanelEl.classList.add('hidden');
-    }
-
     // cleanup removed enemies periodically
     enemies = enemies.filter(e=> !(e.state==='removed'));
     fishingVessels = fishingVessels.filter(f => !(f.state==='removed'));
@@ -4818,11 +4931,17 @@ function frame(now){
     spawnTimer -= dt;
     if(spawnTimer<=0){ spawnEnemy({initial:false}); spawnTimer = randRange(rng,CONFIG.spawning.enemySpawnIntervalMin,CONFIG.spawning.enemySpawnIntervalMax); }
 
-    // camera follow with slight lead
-    const targetCamX = player.x - W/2 + Math.cos(player.heading)*CONFIG.runtime.cameraFollowLeadDistance;
-    const targetCamY = player.y - H/2 + Math.sin(player.heading)*CONFIG.runtime.cameraFollowLeadDistance;
-    camera.x = lerp(camera.x, targetCamX, Math.min(1,dt*CONFIG.runtime.cameraFollowSmoothing));
-    camera.y = lerp(camera.y, targetCamY, Math.min(1,dt*CONFIG.runtime.cameraFollowSmoothing));
+    updateCamera(dt);
+
+    if(treasureHunt){
+      const dx = treasureHunt.markX-player.x, dy = treasureHunt.markY-player.y;
+      const direction = Math.atan2(dy,dx) + camera.angle;
+      treasureArrowEl.style.transform = 'rotate('+(direction*180/Math.PI)+'deg)';
+      treasureDistEl.textContent = Math.round(Math.hypot(dx,dy))+' units';
+      treasurePanelEl.classList.remove('hidden');
+    } else {
+      treasurePanelEl.classList.add('hidden');
+    }
 
     // HUD
     healthFillEl.style.width = clamp(player.health/player.maxHealth*100,0,100)+'%';
@@ -4847,6 +4966,12 @@ function frame(now){
   // ---- render ----
   ctx.clearRect(0,0,W,H);
   drawWater(ctx);
+  if(camera.angle){
+    ctx.save();
+    ctx.translate(W/2,H/2);
+    ctx.rotate(camera.angle);
+    ctx.translate(-W/2,-H/2);
+  }
   drawWildlife(ctx);
   drawIslands(ctx);
   drawDocks(ctx);
@@ -4855,9 +4980,15 @@ function frame(now){
   drawCannonballs(ctx);
   drawArrows(ctx);
 
-  if(gameState==='playing' || gameState==='ended'){
-    const drawable = allShips().filter(s=>s.state!=='removed').sort((a,b)=> a.y-b.y);
+  const showShips = gameState==='playing' || gameState==='ended';
+  if(showShips){
+    const drawable = allShips().filter(s=>s.state!=='removed')
+      .sort((a,b)=>camera.sin*(a.x-b.x) + camera.cos*(a.y-b.y));
     for(const s of drawable) s.draw(ctx, camera);
+  }
+  if(camera.angle) ctx.restore();
+
+  if(showShips){
     drawFloatingGold(ctx, gameState==='playing' && !paused ? dt : 0);
     if(!touchMode || (touchChartDialog.open && !expandedChart.hidden)) drawMinimap();
     if(touchChartDialog.open && !expandedChart.hidden){
@@ -4870,6 +5001,7 @@ function beginVoyage(){
   enableGameAudio();
   resetGame();
   setVoyageState('playing');
+  if(cameraView === 'ship-up') updateCamera(0,true);
   document.getElementById('startOverlay').classList.add('hidden');
   document.getElementById('endOverlay').classList.add('hidden');
   canvas.focus({preventScroll:true});
